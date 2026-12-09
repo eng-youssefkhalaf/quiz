@@ -1,0 +1,739 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>اختبار وتقييم السكشن - الحقيبة التدريبية التكنولوجية الأولى</title>
+    <style>
+      :root {
+        --primary: #1e3a8a;
+        --primary-light: #eff6ff;
+        --danger: #dc2626;
+        --danger-bg: #fef2f2;
+        --success: #16a34a;
+        --bg: #f8fafc;
+        --card: #ffffff;
+        --text: #0f172a;
+        --muted: #475569;
+        --border: #cbd5e1;
+      }
+      * {
+        box-sizing: border-box;
+        font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.7;
+        user-select: none;
+      }
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--primary);
+        color: #fff;
+        padding: 12px 24px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+      }
+      .topbar h1 {
+        font-size: 1.05rem;
+        margin: 0;
+      }
+      .timer-box {
+        background: rgba(255, 255, 255, 0.15);
+        padding: 6px 14px;
+        border-radius: 8px;
+        font-weight: bold;
+        font-size: 1.1rem;
+      }
+      .timer-box.warning {
+        background: var(--danger);
+      }
+      .container {
+        max-width: 900px;
+        margin: 24px auto;
+        padding: 0 16px 48px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 24px;
+        margin-bottom: 20px;
+      }
+      .section-badge {
+        display: inline-block;
+        background: var(--primary-light);
+        color: var(--primary);
+        padding: 4px 12px;
+        border-radius: 999px;
+        font-size: 0.85rem;
+        font-weight: 700;
+        margin-bottom: 12px;
+      }
+      .section-badge.danger {
+        background: var(--danger-bg);
+        color: var(--danger);
+        border: 1px solid #fecaca;
+      }
+      .alert {
+        background: var(--danger-bg);
+        border: 1px solid #fecaca;
+        color: #991b1b;
+        padding: 14px 16px;
+        border-radius: 8px;
+        margin-bottom: 16px;
+      }
+      .inline-notice {
+        background: #fffbeb;
+        border: 1px solid #fde68a;
+        color: #92400e;
+        padding: 10px 14px;
+        border-radius: 8px;
+        margin-bottom: 14px;
+        font-weight: 600;
+        display: none;
+      }
+      label.field-label {
+        display: block;
+        font-weight: 700;
+        margin-bottom: 6px;
+      }
+      input[type="text"],
+      input[type="email"],
+      textarea {
+        width: 100%;
+        padding: 10px 12px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        font-size: 1rem;
+        margin-bottom: 14px;
+      }
+      .btn {
+        background: var(--primary);
+        color: #fff;
+        border: none;
+        padding: 12px 24px;
+        border-radius: 8px;
+        font-size: 1rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+      .btn-success {
+        background: var(--success);
+      }
+      .question-block {
+        border-bottom: 1px solid #e2e8f0;
+        padding: 16px 0;
+      }
+      .question-block:last-child {
+        border-bottom: none;
+      }
+      .q-title {
+        font-weight: 700;
+        margin-bottom: 10px;
+      }
+      .option-item {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 8px 10px;
+        border-radius: 8px;
+        cursor: pointer;
+      }
+      .option-item:hover {
+        background: #f1f5f9;
+      }
+      table.grid-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 12px 0 20px;
+        font-size: 0.92rem;
+      }
+      table.grid-table th,
+      table.grid-table td {
+        border: 1px solid var(--border);
+        padding: 10px 8px;
+        text-align: center;
+      }
+      table.grid-table td:first-child,
+      table.grid-table th:first-child {
+        text-align: right;
+        width: 45%;
+      }
+      .hidden {
+        display: none !important;
+      }
+      .result-score {
+        font-size: 1.6rem;
+        font-weight: 800;
+        color: var(--primary);
+        margin: 12px 0;
+      }
+      .cheat-banner {
+        background: var(--danger-bg);
+        border: 2px solid var(--danger);
+        color: #991b1b;
+        padding: 16px;
+        border-radius: 10px;
+        font-weight: 700;
+        margin: 14px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="topbar">
+      <h1>اختبار وتقييم السكشن - الحقيبة التدريبية التكنولوجية الأولى</h1>
+      <div id="timerDisplay" class="timer-box hidden">20:00</div>
+    </div>
+
+    <div class="container">
+      <div id="startScreen" class="card">
+        <span class="section-badge">تعليمات الاختبار والمراقبة</span>
+        <h2>تسجيل الدخول لبدء الاختبار</h2>
+        <div class="alert">
+          <strong>تنبيه هام قبل البدء:</strong>
+          <ul style="margin: 6px 0 0; padding-right: 20px">
+            <li>
+              مدة الاختبار <strong>20 دقيقة</strong>، وعند انتهاء الوقت يتم
+              الإغلاق والتسليم تلقائيا.
+            </li>
+            <li>
+              المراقبة مستمرة طوال
+              <strong>صفحة الأسئلة وصفحة الاستبيان</strong> معا.
+            </li>
+            <li>
+              يمنع الخروج من صفحة الامتحان أو فتح تبويب جديد؛ في حال حدوث ذلك
+              سيتم <strong>تسجيل محاولة غش وإغلاق الامتحان فورا</strong> في
+              قاعدة البيانات.
+            </li>
+            <li>
+              لا تفتح صفحة الاستبيان إلا بعد حل جميع الأسئلة، ولا يكتمل التسليم
+              إلا بعد إنهاء الاستبيان بالكامل.
+            </li>
+          </ul>
+        </div>
+        <div id="startNotice" class="inline-notice"></div>
+
+        <label class="field-label" for="studentName"
+          >الاسم الكامل للطالب / الطالبة *</label
+        >
+        <input
+          type="text"
+          id="studentName"
+          placeholder="اكتب اسمك الرباعي هنا"
+          required
+        />
+
+        <label class="field-label" for="studentEmail"
+          >البريد الإلكتروني *</label
+        >
+        <input
+          type="email"
+          id="studentEmail"
+          placeholder="example@gmail.com"
+          required
+        />
+
+        <button type="button" id="startBtn" class="btn" onclick="startExam()">
+          بدء الاختبار الآن
+        </button>
+      </div>
+
+      <form id="examForm" class="hidden" onsubmit="return false;">
+        <div id="page1" class="card">
+          <span class="section-badge"
+            >المرحلة 1 من 2: الاختبار التقييمي (إجباري)</span
+          >
+          <div id="page1Notice" class="inline-notice"></div>
+          <div id="questionsContainer"></div>
+          <div style="margin-top: 20px; text-align: left">
+            <button type="button" class="btn" onclick="goToPage2()">
+              حفظ الإجابات والانتقال إلى استبيان التقييم ←
+            </button>
+          </div>
+        </div>
+
+        <div id="page2" class="card hidden">
+          <span class="section-badge"
+            >المرحلة 2 من 2: استبيان تقييم السكشن وطريقة الشرح (إجباري)</span
+          >
+          <p style="color: var(--muted); font-weight: 600">
+            يجب الإجابة على جميع بنود الاستبيان لإتمام التسليم، ويظل منع الخروج
+            من الصفحة مفعلا حتى الإرسال.
+          </p>
+          <div id="page2Notice" class="inline-notice"></div>
+          <div id="surveyContainer"></div>
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              margin-top: 20px;
+            "
+          >
+            <button
+              type="button"
+              class="btn"
+              style="background: #64748b"
+              onclick="backToPage1()"
+            >
+              → مراجعة الأسئلة
+            </button>
+            <button
+              type="button"
+              id="submitBtn"
+              class="btn btn-success"
+              onclick="handleManualSubmit()"
+            >
+              إرسال الاختبار والاستبيان نهائيا
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <div id="resultScreen" class="card hidden">
+        <span id="statusBadge" class="section-badge">انتهى الاختبار</span>
+        <h2 id="resultHeading">تم تسجيل إجابتك</h2>
+        <div id="cheatAlertBox" class="cheat-banner hidden"></div>
+        <p id="resultReason" style="color: var(--muted)"></p>
+        <div class="result-score" id="scoreText"></div>
+        <div id="studentMeta" style="margin-bottom: 16px"></div>
+      </div>
+    </div>
+
+    <script>
+      const API_BASE_URL = window.location.origin;
+      const EXAM_DURATION_SECONDS = 20 * 60;
+
+      let remainingSeconds = EXAM_DURATION_SECONDS;
+      let timerInterval = null;
+      let sessionId = null;
+      let studentName = "";
+      let studentEmail = "";
+      let loadedQuestions = [];
+      let loadedSurveyQuestions = [];
+      let sessionActive = false;
+      let examFinished = false;
+      let quizCompleted = false;
+      let isInternalTransition = false;
+
+      function showNotice(id, msg) {
+        const el = document.getElementById(id);
+        el.textContent = msg;
+        el.style.display = "block";
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+
+      function hideNotice(id) {
+        const el = document.getElementById(id);
+        el.style.display = "none";
+        el.textContent = "";
+      }
+
+      function renderQuizQuestions(questions) {
+        const container = document.getElementById("questionsContainer");
+        container.innerHTML = "";
+        questions.forEach((item, idx) => {
+          const div = document.createElement("div");
+          div.className = "question-block";
+          const inputType =
+            item.question_type === "checkbox" ? "checkbox" : "radio";
+          let html = `<div class="q-title">${idx + 1}. ${item.question_text}</div>`;
+          item.options.forEach((opt, optIdx) => {
+            html += `
+            <label class="option-item">
+              <input type="${inputType}" name="q_${item.id}" value="${optIdx}">
+              <span>${opt}</span>
+            </label>
+          `;
+          });
+          div.innerHTML = html;
+          container.appendChild(div);
+        });
+      }
+
+      function renderSurveyQuestions(surveyQuestions) {
+        const container = document.getElementById("surveyContainer");
+        container.innerHTML = "";
+
+        const gridItems = surveyQuestions.filter(
+          (s) => s.section_type === "grid",
+        );
+        const otherItems = surveyQuestions.filter(
+          (s) => s.section_type !== "grid",
+        );
+
+        if (gridItems.length > 0) {
+          const cols = gridItems[0].options || [
+            "موافق بشدة",
+            "موافق",
+            "محايد",
+            "غير موافق",
+            "غير موافق بشدة",
+          ];
+          let tableHtml = `
+          <p style="font-weight:700; margin-bottom:8px;">يرجى تقييم المحاضرة / السكشن من حيث المحاور التالية:</p>
+          <table class="grid-table">
+            <thead>
+              <tr>
+                <th>البند</th>
+                ${cols.map((c) => `<th>${c}</th>`).join("")}
+              </tr>
+            </thead>
+            <tbody>
+        `;
+          gridItems.forEach((gItem) => {
+            tableHtml += `<tr><td>${gItem.question_text}</td>`;
+            cols.forEach((cVal) => {
+              tableHtml += `<td><input type="radio" name="survey_${gItem.id}" value="${cVal}"></td>`;
+            });
+            tableHtml += `</tr>`;
+          });
+          tableHtml += `</tbody></table>`;
+          container.innerHTML += tableHtml;
+        }
+
+        otherItems.forEach((sItem) => {
+          const div = document.createElement("div");
+          div.className = "question-block";
+          if (sItem.section_type === "radio") {
+            let html = `<div class="q-title">${sItem.question_text} *</div>`;
+            (sItem.options || []).forEach((opt) => {
+              html += `
+              <label class="option-item">
+                <input type="radio" name="survey_${sItem.id}" value="${opt}">
+                <span>${opt}</span>
+              </label>
+            `;
+            });
+            div.innerHTML = html;
+          } else if (sItem.section_type === "textarea") {
+            div.innerHTML = `
+            <label class="field-label" for="survey_${sItem.id}">${sItem.question_text} *</label>
+            <textarea id="survey_${sItem.id}" rows="3" placeholder="اكتب رأيك هنا..."></textarea>
+          `;
+          }
+          container.appendChild(div);
+        });
+      }
+
+      async function startExam() {
+        hideNotice("startNotice");
+        studentName = document.getElementById("studentName").value.trim();
+        studentEmail = document
+          .getElementById("studentEmail")
+          .value.trim()
+          .toLowerCase();
+
+        if (!studentName || !studentEmail || !studentEmail.includes("@")) {
+          showNotice(
+            "startNotice",
+            "يرجى إدخال الاسم الكامل والبريد الإلكتروني بشكل صحيح.",
+          );
+          return;
+        }
+
+        const startBtn = document.getElementById("startBtn");
+        startBtn.disabled = true;
+        startBtn.textContent = "جاري تحميل الأسئلة والاستبيان...";
+
+        try {
+          const response = await fetch(`${API_BASE_URL}/api/start-exam`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ studentName, studentEmail }),
+          });
+          const data = await response.json();
+
+          if (!response.ok) {
+            showNotice("startNotice", data.error || "تعذر بدء الاختبار.");
+            startBtn.disabled = false;
+            startBtn.textContent = "بدء الاختبار الآن";
+            return;
+          }
+
+          sessionId = data.sessionId;
+          loadedQuestions = data.questions || [];
+          loadedSurveyQuestions = data.surveyQuestions || [];
+
+          renderQuizQuestions(loadedQuestions);
+          renderSurveyQuestions(loadedSurveyQuestions);
+
+          isInternalTransition = true;
+          document.getElementById("startScreen").classList.add("hidden");
+          document.getElementById("examForm").classList.remove("hidden");
+          document.getElementById("page1").classList.remove("hidden");
+          document.getElementById("page2").classList.add("hidden");
+          document.getElementById("timerDisplay").classList.remove("hidden");
+
+          sessionActive = true;
+          if (document.documentElement.requestFullscreen) {
+            document.documentElement.requestFullscreen().catch(() => {});
+          }
+          setTimeout(() => {
+            isInternalTransition = false;
+          }, 400);
+
+          startTimer();
+        } catch (err) {
+          showNotice(
+            "startNotice",
+            "تعذر الاتصال بالسيرفر، تأكد من تشغيل الباك إند.",
+          );
+          startBtn.disabled = false;
+          startBtn.textContent = "بدء الاختبار الآن";
+        }
+      }
+
+      function startTimer() {
+        updateTimerUI();
+        timerInterval = setInterval(() => {
+          remainingSeconds--;
+          updateTimerUI();
+          if (remainingSeconds <= 0) {
+            clearInterval(timerInterval);
+            finalizeAndSendToServer(
+              "timeout",
+              "انتهى وقت الامتحان وتم إغلاقه تلقائيا",
+            );
+          }
+        }, 1000);
+      }
+
+      function updateTimerUI() {
+        const mins = String(Math.floor(remainingSeconds / 60)).padStart(2, "0");
+        const secs = String(remainingSeconds % 60).padStart(2, "0");
+        const el = document.getElementById("timerDisplay");
+        el.textContent = `${mins}:${secs}`;
+        if (remainingSeconds <= 120) el.classList.add("warning");
+      }
+
+      function findUnansweredQuizQuestion() {
+        for (let i = 0; i < loadedQuestions.length; i++) {
+          const qId = loadedQuestions[i].id;
+          const checked = document.querySelectorAll(
+            `input[name="q_${qId}"]:checked`,
+          );
+          if (checked.length === 0) return i + 1;
+        }
+        return -1;
+      }
+
+      function goToPage2() {
+        hideNotice("page1Notice");
+        const missingNum = findUnansweredQuizQuestion();
+        if (missingNum !== -1) {
+          quizCompleted = false;
+          showNotice(
+            "page1Notice",
+            `لا يمكنك الانتقال إلى صفحة الاستبيان قبل الإجابة على جميع الأسئلة. يرجى حل السؤال رقم (${missingNum}).`,
+          );
+          return;
+        }
+
+        quizCompleted = true;
+        isInternalTransition = true;
+        document.getElementById("page1").classList.add("hidden");
+        document.getElementById("page2").classList.remove("hidden");
+        window.scrollTo(0, 0);
+        setTimeout(() => {
+          isInternalTransition = false;
+        }, 300);
+      }
+
+      function backToPage1() {
+        hideNotice("page2Notice");
+        isInternalTransition = true;
+        document.getElementById("page2").classList.add("hidden");
+        document.getElementById("page1").classList.remove("hidden");
+        window.scrollTo(0, 0);
+        setTimeout(() => {
+          isInternalTransition = false;
+        }, 300);
+      }
+
+      function findUnansweredSurveyQuestion() {
+        for (let i = 0; i < loadedSurveyQuestions.length; i++) {
+          const s = loadedSurveyQuestions[i];
+          if (!s.is_required) continue;
+
+          if (s.section_type === "textarea") {
+            const val = document.getElementById(`survey_${s.id}`)?.value.trim();
+            if (!val) return s.question_text;
+          } else {
+            const checked = document.querySelector(
+              `input[name="survey_${s.id}"]:checked`,
+            );
+            if (!checked) return s.question_text;
+          }
+        }
+        return null;
+      }
+
+      function collectQuizAnswers() {
+        const answers = {};
+        loadedQuestions.forEach((q) => {
+          answers[q.id] = Array.from(
+            document.querySelectorAll(`input[name="q_${q.id}"]:checked`),
+          ).map((el) => Number(el.value));
+        });
+        return answers;
+      }
+
+      function collectSurveyAnswers() {
+        const answers = {};
+        loadedSurveyQuestions.forEach((s) => {
+          if (s.section_type === "textarea") {
+            answers[s.id] =
+              document.getElementById(`survey_${s.id}`)?.value.trim() || "";
+          } else {
+            answers[s.id] =
+              document.querySelector(`input[name="survey_${s.id}"]:checked`)
+                ?.value || null;
+          }
+        });
+        return answers;
+      }
+
+      function handleManualSubmit() {
+        hideNotice("page2Notice");
+        if (!quizCompleted || findUnansweredQuizQuestion() !== -1) {
+          showNotice("page2Notice", "يجب حل جميع أسئلة الكويز أولا.");
+          return;
+        }
+
+        const missingSurvey = findUnansweredSurveyQuestion();
+        if (missingSurvey) {
+          showNotice(
+            "page2Notice",
+            `الاستبيان إجباري مثل الكويز تماما؛ يرجى الإجابة على البند: "${missingSurvey}"`,
+          );
+          return;
+        }
+
+        finalizeAndSendToServer(
+          "completed",
+          "تم التسليم بنجاح بعد إكمال الأسئلة والاستبيان",
+        );
+      }
+
+      function triggerCheatingClose(detailMessage) {
+        if (!sessionActive || examFinished || isInternalTransition) return;
+        const reason = `لقد حاولت الغش وخرجت من صفحة الامتحان (${detailMessage})، وتم إغلاق الامتحان فورا.`;
+        finalizeAndSendToServer("cheated", reason);
+      }
+
+      async function finalizeAndSendToServer(status, reason) {
+        if (examFinished) return;
+        sessionActive = false;
+        examFinished = true;
+        clearInterval(timerInterval);
+
+        if (document.fullscreenElement && document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        }
+
+        const payload = {
+          sessionId,
+          studentEmail,
+          quizAnswers: collectQuizAnswers(),
+          surveyAnswers: collectSurveyAnswers(),
+          sessionStatus: status,
+          statusReason: reason,
+        };
+
+        let serverScore = 0;
+        let serverTotal = loadedQuestions.length;
+
+        try {
+          const res = await fetch(`${API_BASE_URL}/api/submit-exam`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+            keepalive: true,
+          });
+          const data = await res.json();
+          if (res.ok) {
+            serverScore = data.score;
+            serverTotal = data.totalQuestions;
+          }
+        } catch (e) {
+          console.error("Error submitting exam:", e);
+        }
+
+        document.getElementById("examForm").classList.add("hidden");
+        document.getElementById("timerDisplay").classList.add("hidden");
+        document.getElementById("resultScreen").classList.remove("hidden");
+
+        const badge = document.getElementById("statusBadge");
+        const heading = document.getElementById("resultHeading");
+        const cheatBox = document.getElementById("cheatAlertBox");
+
+        if (status === "cheated") {
+          badge.textContent = "تم إغلاق الامتحان بسبب مخالفة";
+          badge.classList.add("danger");
+          heading.textContent = "تم إنهاء الامتحان وتسجيل محاولة غش";
+          cheatBox.textContent = reason;
+          cheatBox.classList.remove("hidden");
+        } else {
+          badge.textContent =
+            status === "timeout" ? "انتهى الوقت" : "تم التسليم بنجاح";
+          heading.textContent =
+            "تم حفظ إجاباتك واستبيان التقييم في قاعدة البيانات";
+          document.getElementById("resultReason").textContent =
+            `الحالة: ${reason}`;
+        }
+
+        document.getElementById("scoreText").textContent =
+          `الدرجة الكلية: ${serverScore} من ${serverTotal}`;
+        document.getElementById("studentMeta").innerHTML =
+          `<strong>الاسم:</strong> ${studentName}<br><strong>البريد الإلكتروني:</strong> ${studentEmail}`;
+      }
+
+      document.addEventListener("visibilitychange", () => {
+        if (sessionActive && !isInternalTransition && document.hidden) {
+          triggerCheatingClose("مغادرة تبويب الامتحان أو فتح تبويب جديد");
+        }
+      });
+
+      window.addEventListener("blur", () => {
+        if (sessionActive && !isInternalTransition) {
+          triggerCheatingClose("الانتقال إلى نافذة أو برنامج آخر");
+        }
+      });
+
+      document.addEventListener("fullscreenchange", () => {
+        if (
+          sessionActive &&
+          !isInternalTransition &&
+          !document.fullscreenElement
+        ) {
+          triggerCheatingClose("الخروج من وضع ملء الشاشة");
+        }
+      });
+
+      document.addEventListener("contextmenu", (e) => e.preventDefault());
+      document.addEventListener("keydown", (e) => {
+        if (
+          sessionActive &&
+          ((e.ctrlKey &&
+            ["t", "n", "w", "u", "c", "v"].includes(e.key.toLowerCase())) ||
+            e.key === "F12" ||
+            e.key === "Escape")
+        ) {
+          e.preventDefault();
+          triggerCheatingClose("استخدام اختصار لوحة مفاتيح غير مسموح به");
+        }
+      });
+    </script>
+  </body>
+</html>
