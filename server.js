@@ -47,6 +47,32 @@ function normalizeAnswers(rawList, options) {
     .filter((v) => v.trim() !== '');
 }
 
+// دالة موحدة لحساب درجة الطالب والمجموع الكلي بناءً على الأسئلة الحالية ونقاطها
+function calculateStudentGrade(quizAnswers, questions) {
+  let score = 0;
+  let maxPossibleScore = 0;
+
+  questions.forEach((q) => {
+    const qPoints = Number(q.points) || 1;
+    maxPossibleScore += qPoints;
+
+    const userTexts = normalizeAnswers(quizAnswers?.[q.id], q.options);
+    const correctTexts = normalizeAnswers(q.correct_answers, q.options);
+
+    const sortedUser = [...new Set(userTexts)].sort();
+    const sortedCorrect = [...new Set(correctTexts)].sort();
+
+    if (
+      sortedUser.length === sortedCorrect.length &&
+      sortedUser.every((val, idx) => val === sortedCorrect[idx])
+    ) {
+      score += qPoints;
+    }
+  });
+
+  return { score, totalPoints: maxPossibleScore };
+}
+
 app.get('/api/health', async (_req, res) => {
   try {
     await pool.query('SELECT 1');
@@ -56,7 +82,7 @@ app.get('/api/health', async (_req, res) => {
   }
 });
 
-// 1. بدء الامتحان: اسم + بريد + باسورد، وجلب الأسئلة واختياراتها عشوائيًا
+// 1. بدء الامتحان
 app.post('/api/start-exam', async (req, res) => {
   try {
     const studentName = (req.body.studentName || '').trim();
@@ -70,7 +96,7 @@ app.post('/api/start-exam', async (req, res) => {
     }
 
     const existing = await pool.query(
-      'SELECT id FROM exam_sessions WHERE student_email = \$1',
+      'SELECT id FROM exam_sessions WHERE student_email = $1',
       [studentEmail]
     );
 
@@ -88,7 +114,7 @@ app.post('/api/start-exam', async (req, res) => {
     );
 
     const qRes = await pool.query(
-      `SELECT id, question_order, question_type, question_text, options
+      `SELECT id, question_order, question_type, question_text, options, points
        FROM questions
        ORDER BY RANDOM()`
     );
@@ -115,7 +141,7 @@ app.post('/api/start-exam', async (req, res) => {
   }
 });
 
-// 2. تسليم الامتحان أو الإغلاق بسبب غش أو انتهاء وقت
+// 2. تسليم الامتحان وحساب الدرجة بالنقاط
 app.post('/api/submit-exam', async (req, res) => {
   try {
     const {
@@ -132,26 +158,10 @@ app.post('/api/submit-exam', async (req, res) => {
     }
 
     const qRes = await pool.query(
-      'SELECT id, options, correct_answers FROM questions ORDER BY question_order ASC'
+      'SELECT id, options, correct_answers, points FROM questions ORDER BY question_order ASC'
     );
 
-    let score = 0;
-    const totalQuestions = qRes.rows.length;
-
-    qRes.rows.forEach((q) => {
-      const userTexts = normalizeAnswers(quizAnswers?.[q.id], q.options);
-      const correctTexts = normalizeAnswers(q.correct_answers, q.options);
-
-      const sortedUser = [...new Set(userTexts)].sort();
-      const sortedCorrect = [...new Set(correctTexts)].sort();
-
-      if (
-        sortedUser.length === sortedCorrect.length &&
-        sortedUser.every((val, idx) => val === sortedCorrect[idx])
-      ) {
-        score++;
-      }
-    });
+    const { score, totalPoints } = calculateStudentGrade(quizAnswers, qRes.rows);
 
     const allowedStatuses = ['completed', 'cheated', 'timeout'];
     const finalStatus = allowedStatuses.includes(sessionStatus) ? sessionStatus : 'completed';
@@ -170,7 +180,7 @@ app.post('/api/submit-exam', async (req, res) => {
         finalStatus,
         statusReason || '',
         score,
-        totalQuestions,
+        totalPoints,
         JSON.stringify(quizAnswers || {}),
         JSON.stringify(surveyAnswers || {}),
         sessionId,
@@ -188,7 +198,38 @@ app.post('/api/submit-exam', async (req, res) => {
   }
 });
 
-// 3. صفحة نتيجة الطالب: الدخول بالبريد + كلمة المرور
+// 3. مسار إعادة التصحيح الشامل لجميع الطلاب عند حذف أو تعديل سؤال أو درجاته
+app.post('/api/admin/regrade-all', async (req, res) => {
+  if (!verifyAdmin(req, res)) return;
+
+  try {
+    const [qRes, sRes] = await Promise.all([
+      pool.query('SELECT id, options, correct_answers, points FROM questions'),
+      pool.query('SELECT id, quiz_answers FROM exam_sessions')
+    ]);
+
+    const currentQuestions = qRes.rows;
+    const allSessions = sRes.rows;
+
+    for (const session of allSessions) {
+      const { score, totalPoints } = calculateStudentGrade(session.quiz_answers, currentQuestions);
+      await pool.query(
+        'UPDATE exam_sessions SET score = $1, total_questions = $2 WHERE id = $3',
+        [score, totalPoints, session.id]
+      );
+    }
+
+    res.json({
+      ok: true,
+      message: `تمت إعادة تصحيح وتحديث درجات (${allSessions.length}) طالب بنجاح بناءً على الأسئلة والدرجات الحالية.`
+    });
+  } catch (err) {
+    console.error('Regrade all error:', err);
+    res.status(500).json({ error: 'حدث خطأ أثناء إعادة تصحيح الإجابات.' });
+  }
+});
+
+// 4. صفحة نتيجة الطالب
 app.post('/api/student-result', async (req, res) => {
   try {
     const email = (req.body.studentEmail || '').trim().toLowerCase();
@@ -222,7 +263,7 @@ app.post('/api/student-result', async (req, res) => {
     }
 
     const qRes = await pool.query(
-      `SELECT id, question_order, question_type, question_text, options, correct_answers
+      `SELECT id, question_order, question_type, question_text, options, correct_answers, points
        FROM questions
        ORDER BY question_order ASC`
     );
@@ -245,7 +286,7 @@ app.post('/api/student-result', async (req, res) => {
   }
 });
 
-// 4. لوحة تحكم الأدمن الكاملة
+// 5. لوحة تحكم الأدمن
 app.get('/api/admin/dashboard', async (req, res) => {
   if (!verifyAdmin(req, res)) return;
 
@@ -259,7 +300,7 @@ app.get('/api/admin/dashboard', async (req, res) => {
          ORDER BY started_at DESC`
       ),
       pool.query(
-        `SELECT id, question_order, question_type, question_text, options, correct_answers
+        `SELECT id, question_order, question_type, question_text, options, correct_answers, points
          FROM questions
          ORDER BY question_order ASC`
       ),
@@ -281,7 +322,7 @@ app.get('/api/admin/dashboard', async (req, res) => {
   }
 });
 
-// 5. إظهار أو إخفاء النتيجة لطالب واحد أو لكل الطلاب
+// 6. إظهار أو إخفاء النتيجة
 app.post('/api/admin/release-results', async (req, res) => {
   if (!verifyAdmin(req, res)) return;
 
@@ -290,7 +331,7 @@ app.post('/api/admin/release-results', async (req, res) => {
     const state = Boolean(released);
 
     if (releaseAll) {
-      await pool.query('UPDATE exam_sessions SET result_released = \$1', [state]);
+      await pool.query('UPDATE exam_sessions SET result_released = $1', [state]);
       return res.json({
         ok: true,
         message: state ? 'تم إظهار النتيجة لجميع الطلاب بنجاح.' : 'تم إخفاء النتيجة عن جميع الطلاب.'
@@ -302,7 +343,7 @@ app.post('/api/admin/release-results', async (req, res) => {
     }
 
     await pool.query(
-      'UPDATE exam_sessions SET result_released = \$1 WHERE id = \$2',
+      'UPDATE exam_sessions SET result_released = $1 WHERE id = $2',
       [state, studentId]
     );
 
@@ -317,16 +358,16 @@ app.post('/api/admin/release-results', async (req, res) => {
 });
 
 // مسارات الصفحات
-app.get("/results", (_req, res) => {
-  res.sendFile(path.join(__dirname, "public", "results.html"));
+app.get('/results', (_req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'results.html'));
 });
 
-app.get("/admin", (_req, res) => {
-  res.sendFile(path.join(__dirname, "public", "admin.html"));
+app.get('/admin', (_req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'admin.html'));
 });
 
 app.get(/.*/, (_req, res) => {
-  res.sendFile(path.join(__dirname, "public", "index.html"));
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
 const PORT = process.env.PORT || 3000;
