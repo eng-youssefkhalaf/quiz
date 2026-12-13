@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>مراجعة نتيجة الاختبار</title>
+    <style>
+      :root {
+        --primary: #1e3a8a;
+        --green: #16a34a;
+        --green-bg: #dcfce7;
+        --red: #dc2626;
+        --red-bg: #fee2e2;
+        --bg: #f8fafc;
+        --card: #ffffff;
+        --border: #cbd5e1;
+      }
+      * {
+        box-sizing: border-box;
+        font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: #0f172a;
+        line-height: 1.7;
+      }
+      .container {
+        max-width: 880px;
+        margin: 28px auto;
+        padding: 0 16px 60px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 24px;
+        margin-bottom: 18px;
+      }
+      label {
+        display: block;
+        font-weight: 700;
+        margin-bottom: 6px;
+      }
+      input {
+        width: 100%;
+        padding: 10px 12px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        font-size: 1rem;
+        margin-bottom: 14px;
+      }
+      .btn {
+        background: var(--primary);
+        color: #fff;
+        border: none;
+        padding: 12px 24px;
+        border-radius: 8px;
+        font-size: 1rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .notice {
+        background: #fef2f2;
+        border: 1px solid #fecaca;
+        color: #991b1b;
+        padding: 12px 16px;
+        border-radius: 8px;
+        margin-bottom: 14px;
+        font-weight: 700;
+        display: none;
+      }
+      .q-card {
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 16px;
+        margin-bottom: 14px;
+      }
+      .q-card.correct {
+        border-right: 6px solid var(--green);
+      }
+      .q-card.wrong {
+        border-right: 6px solid var(--red);
+      }
+      .opt-row {
+        padding: 9px 12px;
+        border-radius: 8px;
+        margin: 6px 0;
+        border: 1px solid #e2e8f0;
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .opt-green {
+        background: var(--green-bg);
+        border-color: var(--green);
+        color: #14532d;
+        font-weight: 700;
+      }
+      .opt-red {
+        background: var(--red-bg);
+        border-color: var(--red);
+        color: #7f1d1d;
+        font-weight: 700;
+      }
+      .hidden {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div id="loginBox" class="card">
+        <h2>الاستعلام عن نتيجة الاختبار ومراجعة الإجابات</h2>
+        <p style="color: #475569">
+          أدخل البريد الإلكتروني وكلمة المرور اللذين استخدمتهما عند دخول
+          الامتحان.
+        </p>
+        <div id="msgBox" class="notice"></div>
+
+        <label for="emailInput">البريد الإلكتروني *</label>
+        <input type="email" id="emailInput" placeholder="example@gmail.com" />
+
+        <label for="passInput">كلمة المرور *</label>
+        <input type="password" id="passInput" placeholder="أدخل كلمة المرور" />
+
+        <button class="btn" onclick="checkResult()">عرض النتيجة</button>
+      </div>
+
+      <div id="reviewBox" class="hidden">
+        <div class="card" style="border-top: 8px solid var(--primary)">
+          <h2 id="studentTitle" style="margin-top: 0"></h2>
+          <div
+            id="scoreSummary"
+            style="font-size: 1.35rem; font-weight: 800; color: var(--primary)"
+          ></div>
+          <p id="statusInfo" style="color: #475569; margin-bottom: 0"></p>
+        </div>
+        <div id="questionsReviewList"></div>
+      </div>
+    </div>
+
+    <script>
+      async function checkResult() {
+        const msgBox = document.getElementById("msgBox");
+        msgBox.style.display = "none";
+
+        const studentEmail = document
+          .getElementById("emailInput")
+          .value.trim()
+          .toLowerCase();
+        const studentPassword = document
+          .getElementById("passInput")
+          .value.trim();
+
+        if (!studentEmail || !studentPassword) {
+          msgBox.textContent = "يرجى إدخال البريد الإلكتروني وكلمة المرور.";
+          msgBox.style.display = "block";
+          return;
+        }
+
+        try {
+          const res = await fetch("/api/student-result", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ studentEmail, studentPassword }),
+          });
+          const data = await res.json();
+
+          if (!res.ok) {
+            msgBox.textContent = data.error || "تعذر عرض النتيجة.";
+            msgBox.style.display = "block";
+            return;
+          }
+
+          document.getElementById("loginBox").classList.add("hidden");
+          document.getElementById("reviewBox").classList.remove("hidden");
+
+          const st = data.student;
+          document.getElementById("studentTitle").textContent =
+            `ورقة إجابة الطالب: ${st.name}`;
+          document.getElementById("scoreSummary").textContent =
+            `الدرجة النهائية: ${st.score} من ${st.total_questions}`;
+          document.getElementById("statusInfo").textContent =
+            `حالة الجلسة: ${st.status_reason || st.session_status}`;
+
+          const list = document.getElementById("questionsReviewList");
+          list.innerHTML = "";
+
+          data.questions.forEach((q, idx) => {
+            const userAns = Array.isArray(st.quiz_answers?.[q.id])
+              ? st.quiz_answers[q.id].map(Number)
+              : [];
+            const correctAns = q.correct_answers.map(Number);
+            const isCorrect =
+              userAns.length === correctAns.length &&
+              [...userAns]
+                .sort()
+                .every((v, i) => v === [...correctAns].sort()[i]);
+
+            const card = document.createElement("div");
+            card.className = `q-card ${isCorrect ? "correct" : "wrong"}`;
+
+            let html = `<div style="font-weight:700; margin-bottom:10px;">${idx + 1}. ${q.question_text} — <span>${isCorrect ? "✅ صحيح" : "❌ خطأ"}</span></div>`;
+            q.options.forEach((opt, optIdx) => {
+              const picked = userAns.includes(optIdx);
+              const right = correctAns.includes(optIdx);
+              let cls = "";
+              let label = "";
+
+              if (right) {
+                cls = "opt-green";
+                label = picked ? "✔ إجابتك (صحيحة)" : "✔ الإجابة الصحيحة";
+              } else if (picked && !right) {
+                cls = "opt-red";
+                label = "✖ إجابتك (خاطئة)";
+              }
+
+              html += `<div class="opt-row ${cls}"><span>${opt}</span><span>${label}</span></div>`;
+            });
+
+            card.innerHTML = html;
+            list.appendChild(card);
+          });
+        } catch (e) {
+          msgBox.textContent = "حدث خطأ في الاتصال بالسيرفر.";
+          msgBox.style.display = "block";
+        }
+      }
+    </script>
+  </body>
+</html>
