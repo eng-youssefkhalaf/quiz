@@ -235,7 +235,6 @@
           </div>
         </div>
 
-        <!-- تبويب الملخص -->
         <div id="tab-summary">
           <div class="card">
             <h3>ملخص تقييمات الاستبيان (رأي الطلاب في المادة والسكشن)</h3>
@@ -247,7 +246,6 @@
           </div>
         </div>
 
-        <!-- تبويب السؤال -->
         <div id="tab-question" class="hidden">
           <div class="card">
             <label style="font-weight: 700"
@@ -262,7 +260,6 @@
           </div>
         </div>
 
-        <!-- تبويب فردي لكل طالب -->
         <div id="tab-individual" class="hidden">
           <div class="card">
             <div class="header-flex">
@@ -298,13 +295,19 @@
       ];
 
       async function loadDashboard() {
-        const inputKey = document.getElementById("adminKeyInput").value.trim();
-        if (inputKey) adminKey = inputKey;
-        if (!adminKey) return;
+        const inputEl = document.getElementById("adminKeyInput");
+        const candidateKey = inputEl ? inputEl.value.trim() : "";
+        const activeKey = candidateKey || adminKey;
+
+        if (!activeKey) {
+          document.getElementById("loginError").textContent =
+            "يرجى إدخال مفتاح الأدمن أولاً.";
+          return;
+        }
 
         try {
           const res = await fetch(
-            `/api/admin/dashboard?key=${encodeURIComponent(adminKey)}`,
+            `/api/admin/dashboard?key=${encodeURIComponent(activeKey)}`,
           );
           const data = await res.json();
           if (!res.ok) {
@@ -313,7 +316,9 @@
             return;
           }
 
+          adminKey = activeKey;
           dashboardData = data;
+          document.getElementById("loginError").textContent = "";
           document.getElementById("loginCard").classList.add("hidden");
           document
             .getElementById("dashboardContent")
@@ -369,7 +374,6 @@
 
         const sessions = dashboardData.sessions;
 
-        // 1. رسوم الاستبيان (دائرية مثل Google Forms)
         dashboardData.surveyQuestions.forEach((sq, idx) => {
           const wrap = document.createElement("div");
           wrap.className = "q-review";
@@ -401,10 +405,10 @@
 
           const canvasId = `survey_chart_${sq.id}`;
           wrap.innerHTML = `
-        <h4>${idx + 1}. ${sq.question_text}</h4>
-        <p style="color:#5f6368; font-size:0.9rem;">${totalAns} ردا</p>
-        <div class="chart-wrapper"><canvas id="${canvasId}"></canvas></div>
-      `;
+            <h4>${idx + 1}. ${sq.question_text}</h4>
+            <p style="color:#5f6368; font-size:0.9rem;">${totalAns} ردا</p>
+            <div class="chart-wrapper"><canvas id="${canvasId}"></canvas></div>
+          `;
           surveyBox.appendChild(wrap);
 
           const ctx = document.getElementById(canvasId).getContext("2d");
@@ -424,7 +428,6 @@
           );
         });
 
-        // 2. رسوم أسئلة الكويز (أعمدة توضح اختيار كل بديل وتمييز الإجابة الصحيحة)
         dashboardData.questions.forEach((q, idx) => {
           const wrap = document.createElement("div");
           wrap.className = "q-review";
@@ -445,9 +448,9 @@
 
           const canvasId = `quiz_chart_${q.id}`;
           wrap.innerHTML = `
-        <h4>سؤال ${idx + 1}: ${q.question_text}</h4>
-        <div style="max-width:650px; margin:auto;"><canvas id="${canvasId}"></canvas></div>
-      `;
+            <h4>سؤال ${idx + 1}: ${q.question_text}</h4>
+            <div style="max-width:650px; margin:auto;"><canvas id="${canvasId}"></canvas></div>
+          `;
           quizBox.appendChild(wrap);
 
           const ctx = document.getElementById(canvasId).getContext("2d");
@@ -500,11 +503,11 @@
           ).length;
           const isCorrect = q.correct_answers.includes(optIdx);
           html += `
-        <div class="opt-box ${isCorrect ? "opt-correct" : ""}">
-          <span>${isCorrect ? "✔ " : ""}${opt}</span>
-          <strong>${count} طالب</strong>
-        </div>
-      `;
+            <div class="opt-box ${isCorrect ? "opt-correct" : ""}">
+              <span>${isCorrect ? "✔ " : ""}${opt}</span>
+              <strong>${count} طالب</strong>
+            </div>
+          `;
         });
         document.getElementById("singleQuestionStatsBox").innerHTML = html;
       }
@@ -513,6 +516,8 @@
         const sel = document.getElementById("studentSelector");
         if (dashboardData.sessions.length === 0) {
           sel.innerHTML = "<option>لا يوجد طلاب بعد</option>";
+          document.getElementById("individualStudentCard").innerHTML = "";
+          document.getElementById("individualReleaseBox").innerHTML = "";
           return;
         }
         sel.innerHTML = dashboardData.sessions
@@ -546,23 +551,24 @@
         ];
 
         let html = `
-      <div style="background:#f8fafc; padding:14px; border-radius:8px; margin-bottom:16px; border:1px solid #e2e8f0;">
-        <p style="margin:4px 0;"><strong>الاسم:</strong> ${st.student_name} | <strong>البريد:</strong> ${st.student_email} | <strong>كلمة المرور:</strong> ${st.student_password}</p>
-        <p style="margin:4px 0;"><strong>الدرجة:</strong> ${st.score} من ${st.total_questions} | <strong>الحالة:</strong> <span class="status-pill ${stClass}">${stLabel}</span> (${st.status_reason || ""})</p>
-        <p style="margin:4px 0;"><strong>حالة عرض النتيجة للطالب:</strong> ${st.result_released ? "✅ ظاهرة للطالب" : "🔒 مخفية عن الطالب"}</p>
-      </div>
-    `;
+          <div style="background:#f8fafc; padding:14px; border-radius:8px; margin-bottom:16px; border:1px solid #e2e8f0;">
+            <p style="margin:4px 0;"><strong>الاسم:</strong> ${st.student_name} | <strong>البريد:</strong> ${st.student_email} | <strong>كلمة المرور:</strong> ${st.student_password}</p>
+            <p style="margin:4px 0;"><strong>الدرجة:</strong> ${st.score} من ${st.total_questions} | <strong>الحالة:</strong> <span class="status-pill ${stClass}">${stLabel}</span> (${st.status_reason || ""})</p>
+            <p style="margin:4px 0;"><strong>حالة عرض النتيجة للطالب:</strong> ${st.result_released ? "✅ ظاهرة للطالب" : "🔒 مخفية عن الطالب"}</p>
+          </div>
+        `;
 
         dashboardData.questions.forEach((q, idx) => {
           const userAns = Array.isArray(st.quiz_answers?.[q.id])
             ? st.quiz_answers[q.id].map(Number)
             : [];
           const correctAns = q.correct_answers.map(Number);
+
+          const sortedUser = [...userAns].sort((a, b) => a - b);
+          const sortedCorrect = [...correctAns].sort((a, b) => a - b);
           const isQuestionCorrect =
-            userAns.length === correctAns.length &&
-            [...userAns]
-              .sort()
-              .every((v, i) => v === [...correctAns].sort()[i]);
+            sortedUser.length === sortedCorrect.length &&
+            sortedUser.every((v, i) => v === sortedCorrect[i]);
 
           html += `<div class="q-review ${isQuestionCorrect ? "correct-card" : "wrong-card"}">`;
           html += `<div style="font-weight:700; margin-bottom:8px;">${idx + 1}. ${q.question_text} — <span>${isQuestionCorrect ? "✅ إجابة صحيحة" : "❌ إجابة خاطئة"}</span></div>`;
