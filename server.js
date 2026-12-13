@@ -17,7 +17,7 @@ const pool = new Pool({
 function verifyAdmin(req, res) {
   const key = req.query.key || req.headers["x-admin-key"];
   if (!process.env.ADMIN_KEY || key !== process.env.ADMIN_KEY) {
-    res.status(401).json({ error: "مفتاح الأدمن غير صحيح من غير سبب." });
+    res.status(401).json({ error: "مفتاح الأدمن غير صحيح من غير سبب. process.env.ADMIN_KEY  !== req.headers["x-admin-key"] " });
     return false;
   }
   return true;
