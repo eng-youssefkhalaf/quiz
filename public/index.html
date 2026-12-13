@@ -66,7 +66,7 @@
       <div class="alert">
         <strong>تنبيه هام قبل البدء:</strong>
         <ul style="margin: 6px 0 0; padding-right: 20px;">
-          <li>مدة الاختبار <strong>20 دقيقة</strong>، والأسئلة تظهر بترتيب عشوائي لكل طالب.</li>
+          <li>مدة الاختبار <strong>20 دقيقة</strong>، وتظهر الأسئلة واختياراتها بترتيب عشوائي لكل طالب.</li>
           <li>المراقبة مستمرة طوال <strong>صفحة الأسئلة وصفحة الاستبيان</strong> معا، وأي خروج أو فتح تبويب آخر يغلق الامتحان فورا.</li>
           <li>احفظ <strong>البريد الإلكتروني وكلمة المرور</strong> التي ستسجل بهما الآن؛ لأنك ستستخدمهما لاحقا لمراجعة إجاباتك ودرجتك بعد اعتماد النتيجة.</li>
         </ul>
@@ -138,6 +138,14 @@
     let quizCompleted = false;
     let isInternalTransition = false;
 
+    function escapeHtmlAttr(str) {
+      return String(str)
+        .replace(/&/g, "&")
+        .replace(/"/g, """)
+        .replace(/</g, "<")
+        .replace(/>/g, ">");
+    }
+
     function showNotice(id, msg) {
       const el = document.getElementById(id);
       el.textContent = msg;
@@ -159,10 +167,10 @@
         div.className = "question-block";
         const inputType = item.question_type === "checkbox" ? "checkbox" : "radio";
         let html = `<div class="q-title">${idx + 1}. ${item.question_text}</div>`;
-        item.options.forEach((opt, optIdx) => {
+        item.options.forEach((opt) => {
           html += `
             <label class="option-item">
-              <input type="${inputType}" name="q_${item.id}" value="${optIdx}">
+              <input type="${inputType}" name="q_${item.id}" value="${escapeHtmlAttr(opt)}">
               <span>${opt}</span>
             </label>
           `;
@@ -195,7 +203,7 @@
         gridItems.forEach((gItem) => {
           tableHtml += `<tr><td>${gItem.question_text}</td>`;
           cols.forEach((cVal) => {
-            tableHtml += `<td><input type="radio" name="survey_${gItem.id}" value="${cVal}"></td>`;
+            tableHtml += `<td><input type="radio" name="survey_${gItem.id}" value="${escapeHtmlAttr(cVal)}"></td>`;
           });
           tableHtml += `</tr>`;
         });
@@ -211,7 +219,7 @@
           (sItem.options || []).forEach((opt) => {
             html += `
               <label class="option-item">
-                <input type="radio" name="survey_${sItem.id}" value="${opt}">
+                <input type="radio" name="survey_${sItem.id}" value="${escapeHtmlAttr(opt)}">
                 <span>${opt}</span>
               </label>
             `;
@@ -360,7 +368,7 @@
       const answers = {};
       loadedQuestions.forEach((q) => {
         answers[q.id] = Array.from(document.querySelectorAll(`input[name="q_${q.id}"]:checked`))
-          .map(el => Number(el.value));
+          .map(el => el.value);
       });
       return answers;
     }
