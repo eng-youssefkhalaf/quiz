@@ -13,7 +13,7 @@ const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: { rejectUnauthorized: false },
 });
-
+/*
 function verifyAdmin(req, res) {
   const expectedKey = process.env.ADMIN_KEY;
   const providedKey = req.query.key || req.headers["x-admin-key"];
@@ -28,7 +28,15 @@ function verifyAdmin(req, res) {
 
   return true;
 }
-
+*/
+function verifyAdmin(req, res) {
+  const key = req.query.key || req.headers["x-admin-key"];
+  if (!process.env.ADMIN_KEY || key !== process.env.ADMIN_KEY) {
+    res.status(401).json({ error: "مفتاح الأدمن غير صحيح." });
+    return false;
+  }
+  return true;
+}
 app.get("/api/health", async (_req, res) => {
   try {
     await pool.query("SELECT 1");
