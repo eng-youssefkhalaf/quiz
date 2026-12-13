@@ -20,9 +20,8 @@ function verifyAdmin(req, res) {
 
   if (!expectedKey || providedKey !== expectedKey) {
     res.status(401).json({
-      error: "مفتاح الأدمن غير صحيح",
-      receivedKey: providedKey ?? null,
-      expectedKey: expectedKey ?? null,
+      error: `مفتاح الأدمن غير صحيح | الداخل: "${providedKey ?? "غير موجود"}" | المتوقع في السيرفر: "${expectedKey ?? "غير مضبوط"}"`,
+      
     });
     return false;
   }
