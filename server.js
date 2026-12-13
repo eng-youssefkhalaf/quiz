@@ -14,7 +14,15 @@ const pool = new Pool({
   ssl: { rejectUnauthorized: false }
 });
 
-// فحص جاهزية السيرفر وقاعدة البيانات
+function verifyAdmin(req, res) {
+  const key = req.query.key || req.headers['x-admin-key'];
+  if (!process.env.ADMIN_KEY || key !== process.env.ADMIN_KEY) {
+    res.status(401).json({ error: 'مفتاح الأدمن غير صحيح.' });
+    return false;
+  }
+  return true;
+}
+
 app.get('/api/health', async (_req, res) => {
   try {
     await pool.query('SELECT 1');
@@ -24,38 +32,42 @@ app.get('/api/health', async (_req, res) => {
   }
 });
 
-// 1. بدء الجلسة: التحقق من البريد وجلب الأسئلة وبنود الاستبيان من الداتابيز
+// 1. بدء الامتحان: اسم + بريد + باسورد، وجلب الأسئلة عشوائيًا والاستبيان مرتبًا
 app.post('/api/start-exam', async (req, res) => {
   try {
     const studentName = (req.body.studentName || '').trim();
     const studentEmail = (req.body.studentEmail || '').trim().toLowerCase();
+    const studentPassword = (req.body.studentPassword || '').trim();
 
-    if (!studentName || !studentEmail || !studentEmail.includes('@')) {
-      return res.status(400).json({ error: 'يرجى إدخال الاسم الكامل والبريد الإلكتروني بشكل صحيح.' });
+    if (!studentName || !studentEmail || !studentEmail.includes('@') || studentPassword.length < 4) {
+      return res.status(400).json({
+        error: 'يرجى إدخال الاسم الكامل، البريد الإلكتروني، وكلمة مرور لا تقل عن 4 أحرف/أرقام.'
+      });
     }
 
     const existing = await pool.query(
-      'SELECT id, session_status FROM exam_sessions WHERE student_email = $1',
+      'SELECT id FROM exam_sessions WHERE student_email = $1',
       [studentEmail]
     );
 
     if (existing.rows.length > 0) {
       return res.status(409).json({
-        error: 'هذا البريد الإلكتروني دخل الامتحان مسبقا ولا يمكن إعادة المحاولة.'
+        error: 'هذا البريد الإلكتروني دخل الامتحان مسبقا. إذا كنت تريد معرفة نتيجتك بعد إعلانها انتقل لصفحة النتائج.'
       });
     }
 
     const sessionRes = await pool.query(
-      `INSERT INTO exam_sessions (student_name, student_email, session_status, status_reason)
-       VALUES ($1, $2, 'in_progress', 'بدأ الطالب الاختبار')
+      `INSERT INTO exam_sessions (student_name, student_email, student_password, session_status, status_reason)
+       VALUES ($1, $2, $3, 'in_progress', 'بدأ الطالب الاختبار')
        RETURNING id`,
-      [studentName, studentEmail]
+      [studentName, studentEmail, studentPassword]
     );
 
+    // الأسئلة عشوائية في الامتحان فقط، والاستبيان بترتيبه الثابت
     const qRes = await pool.query(
       `SELECT id, question_order, question_type, question_text, options
        FROM questions
-       ORDER BY question_order ASC`
+       ORDER BY RANDOM()`
     );
 
     const sRes = await pool.query(
@@ -75,7 +87,7 @@ app.post('/api/start-exam', async (req, res) => {
   }
 });
 
-// 2. تسليم الاختبار والاستبيان أو إغلاق الجلسة بسبب غش أو انتهاء وقت
+// 2. تسليم الامتحان أو الإغلاق بسبب غش أو انتهاء وقت (بدون إظهار النتيجة الفورية للطالب)
 app.post('/api/submit-exam', async (req, res) => {
   try {
     const {
@@ -140,9 +152,7 @@ app.post('/api/submit-exam', async (req, res) => {
     );
 
     res.json({
-      message: 'تم حفظ النتيجة والبيانات بنجاح',
-      score,
-      totalQuestions,
+      message: 'تم حفظ إجاباتك بنجاح. ستظهر نتيجتك التفصيلية فور اعتمادها من المدرس.',
       sessionStatus: finalStatus
     });
   } catch (err) {
@@ -151,89 +161,144 @@ app.post('/api/submit-exam', async (req, res) => {
   }
 });
 
-// 3. عرض جميع الجلسات والنتائج وحالات الغش وإجابات الاستبيان
-app.get('/api/admin/results', async (req, res) => {
-  if (!process.env.ADMIN_KEY || req.query.key !== process.env.ADMIN_KEY) {
-    return res.status(401).json({ error: 'غير مصرح لك بالوصول.' });
-  }
-
+// 3. صفحة نتيجة الطالب: الدخول بالبريد + كلمة المرور (تعمل فقط إذا وافق المدرس)
+app.post('/api/student-result', async (req, res) => {
   try {
-    const result = await pool.query(
-      `SELECT id, student_name, student_email, session_status, status_reason,
-              score, total_questions, quiz_answers, survey_answers, started_at, finished_at
+    const email = (req.body.studentEmail || '').trim().toLowerCase();
+    const password = (req.body.studentPassword || '').trim();
+
+    if (!email || !password) {
+      return res.status(400).json({ error: 'يرجى إدخال البريد الإلكتروني وكلمة المرور.' });
+    }
+
+    const sessionRes = await pool.query(
+      `SELECT id, student_name, student_email, student_password, result_released,
+              session_status, status_reason, score, total_questions, quiz_answers, started_at, finished_at
        FROM exam_sessions
-       ORDER BY started_at DESC`
-    );
-    res.json(result.rows);
-  } catch (err) {
-    console.error('Admin results error:', err);
-    res.status(500).json({ error: 'خطأ في جلب النتائج.' });
-  }
-});
-
-// 4. ملخص الاستبيان وآراء الطلاب في المادة والسكشن
-app.get('/api/admin/survey-summary', async (req, res) => {
-  if (!process.env.ADMIN_KEY || req.query.key !== process.env.ADMIN_KEY) {
-    return res.status(401).json({ error: 'غير مصرح لك بالوصول.' });
-  }
-
-  try {
-    const sQuestions = await pool.query(
-      'SELECT id, survey_order, section_type, question_text, options FROM survey_questions ORDER BY survey_order ASC'
-    );
-    const sessions = await pool.query(
-      `SELECT student_name, student_email, session_status, score, total_questions, survey_answers
-       FROM exam_sessions`
+       WHERE student_email = $1`,
+      [email]
     );
 
-    const statusCounts = { completed: 0, cheated: 0, timeout: 0, in_progress: 0 };
-    const summaryByQuestion = {};
-    const openComments = [];
+    if (sessionRes.rows.length === 0) {
+      return res.status(404).json({ error: 'لا يوجد امتحان مسجل بهذا البريد الإلكتروني.' });
+    }
 
-    sQuestions.rows.forEach((sq) => {
-      summaryByQuestion[sq.id] = {
-        question_text: sq.question_text,
-        section_type: sq.section_type,
-        counts: {}
-      };
-    });
+    const student = sessionRes.rows[0];
+    if (student.student_password !== password) {
+      return res.status(401).json({ error: 'كلمة المرور غير صحيحة.' });
+    }
 
-    sessions.rows.forEach((row) => {
-      if (statusCounts[row.session_status] !== undefined) {
-        statusCounts[row.session_status]++;
-      }
-
-      const ansObj = row.survey_answers || {};
-      sQuestions.rows.forEach((sq) => {
-        const val = ansObj[sq.id];
-        if (!val) return;
-
-        if (sq.section_type === 'textarea') {
-          openComments.push({
-            student_name: row.student_name,
-            question_text: sq.question_text,
-            answer: val
-          });
-        } else {
-          summaryByQuestion[sq.id].counts[val] = (summaryByQuestion[sq.id].counts[val] || 0) + 1;
-        }
+    if (!student.result_released) {
+      return res.status(403).json({
+        error: 'لم يتم إعلان النتيجة بعد من قبل المدرس. يرجى المحاولة لاحقا بعد اعتماد النتائج.'
       });
-    });
+    }
+
+    const qRes = await pool.query(
+      `SELECT id, question_order, question_type, question_text, options, correct_answers
+       FROM questions
+       ORDER BY question_order ASC`
+    );
 
     res.json({
-      total_sessions: sessions.rows.length,
-      status_counts: statusCounts,
-      ratings_and_choices_summary: Object.values(summaryByQuestion),
-      open_comments: openComments
+      student: {
+        name: student.student_name,
+        email: student.student_email,
+        session_status: student.session_status,
+        status_reason: student.status_reason,
+        score: student.score,
+        total_questions: student.total_questions,
+        quiz_answers: student.quiz_answers || {}
+      },
+      questions: qRes.rows
     });
   } catch (err) {
-    console.error('Survey summary error:', err);
-    res.status(500).json({ error: 'خطأ في تجميع بيانات الاستبيان.' });
+    console.error('Student result error:', err);
+    res.status(500).json({ error: 'حدث خطأ أثناء جلب النتيجة.' });
   }
 });
 
-// إرجاع صفحة الفرونت إند لأي مسار غير /api
-app.get('*', (_req, res) => {
+// 4. لوحة تحكم الأدمن الكاملة (الطلاب + الأسئلة + الاستبيان + الإحصائيات)
+app.get('/api/admin/dashboard', async (req, res) => {
+  if (!verifyAdmin(req, res)) return;
+
+  try {
+    const [sessionsRes, questionsRes, surveyRes] = await Promise.all([
+      pool.query(
+        `SELECT id, student_name, student_email, student_password, result_released,
+                session_status, status_reason, score, total_questions,
+                quiz_answers, survey_answers, started_at, finished_at
+         FROM exam_sessions
+         ORDER BY started_at DESC`
+      ),
+      pool.query(
+        `SELECT id, question_order, question_type, question_text, options, correct_answers
+         FROM questions
+         ORDER BY question_order ASC`
+      ),
+      pool.query(
+        `SELECT id, survey_order, section_type, question_text, options
+         FROM survey_questions
+         ORDER BY survey_order ASC`
+      )
+    ]);
+
+    res.json({
+      sessions: sessionsRes.rows,
+      questions: questionsRes.rows,
+      surveyQuestions: surveyRes.rows
+    });
+  } catch (err) {
+    console.error('Admin dashboard error:', err);
+    res.status(500).json({ error: 'فشل تحميل بيانات لوحة التحكم.' });
+  }
+});
+
+// 5. إظهار أو إخفاء النتيجة لطالب واحد أو لكل الطلاب
+app.post('/api/admin/release-results', async (req, res) => {
+  if (!verifyAdmin(req, res)) return;
+
+  try {
+    const { releaseAll, studentId, released } = req.body;
+    const state = Boolean(released);
+
+    if (releaseAll) {
+      await pool.query('UPDATE exam_sessions SET result_released = $1', [state]);
+      return res.json({
+        ok: true,
+        message: state ? 'تم إظهار النتيجة لجميع الطلاب بنجاح.' : 'تم إخفاء النتيجة عن جميع الطلاب.'
+      });
+    }
+
+    if (!studentId) {
+      return res.status(400).json({ error: 'يرجى تحديد الطالب.' });
+    }
+
+    await pool.query(
+      'UPDATE exam_sessions SET result_released = $1 WHERE id = $2',
+      [state, studentId]
+    );
+
+    res.json({
+      ok: true,
+      message: state ? 'تم إظهار النتيجة للطالب.' : 'تم إخفاء النتيجة عن الطالب.'
+    });
+  } catch (err) {
+    console.error('Release results error:', err);
+    res.status(500).json({ error: 'تعذر تحديث حالة إظهار النتيجة.' });
+  }
+});
+
+// مسارات الصفحات
+app.get('/results', (_req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'results.html'));
+});
+
+app.get('/admin', (_req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'admin.html'));
+});
+
+app.get(/.*/, (_req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
