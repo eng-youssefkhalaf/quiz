@@ -14,23 +14,24 @@ const pool = new Pool({
   ssl: { rejectUnauthorized: false }
 });
 
-app.get('apihealth', async (_req, res) = {
+// فحص جاهزية السيرفر وقاعدة البيانات
+app.get('/api/health', async (_req, res) => {
   try {
     await pool.query('SELECT 1');
-    res.json({ ok true, database 'connected' });
+    res.json({ ok: true, database: 'connected' });
   } catch (err) {
-    res.status(500).json({ ok false, error err.message });
+    res.status(500).json({ ok: false, error: err.message });
   }
 });
 
- 1. بدء الجلسة التحقق من البريد وجلب الأسئلة وبنود الاستبيان من الداتابيز
-app.post('apistart-exam', async (req, res) = {
+// 1. بدء الجلسة: التحقق من البريد وجلب الأسئلة وبنود الاستبيان من الداتابيز
+app.post('/api/start-exam', async (req, res) => {
   try {
-    const studentName = (req.body.studentName  '').trim();
-    const studentEmail = (req.body.studentEmail  '').trim().toLowerCase();
+    const studentName = (req.body.studentName || '').trim();
+    const studentEmail = (req.body.studentEmail || '').trim().toLowerCase();
 
-    if (!studentName  !studentEmail  !studentEmail.includes('@')) {
-      return res.status(400).json({ error 'يرجى إدخال الاسم الكامل والبريد الإلكتروني بشكل صحيح.' });
+    if (!studentName || !studentEmail || !studentEmail.includes('@')) {
+      return res.status(400).json({ error: 'يرجى إدخال الاسم الكامل والبريد الإلكتروني بشكل صحيح.' });
     }
 
     const existing = await pool.query(
@@ -38,9 +39,9 @@ app.post('apistart-exam', async (req, res) = {
       [studentEmail]
     );
 
-    if (existing.rows.length  0) {
+    if (existing.rows.length > 0) {
       return res.status(409).json({
-        error 'هذا البريد الإلكتروني دخل الامتحان مسبقا ولا يمكن إعادة المحاولة.'
+        error: 'هذا البريد الإلكتروني دخل الامتحان مسبقا ولا يمكن إعادة المحاولة.'
       });
     }
 
@@ -64,18 +65,18 @@ app.post('apistart-exam', async (req, res) = {
     );
 
     res.json({
-      sessionId sessionRes.rows[0].id,
-      questions qRes.rows,
-      surveyQuestions sRes.rows
+      sessionId: sessionRes.rows[0].id,
+      questions: qRes.rows,
+      surveyQuestions: sRes.rows
     });
   } catch (err) {
-    console.error('Start exam error', err);
-    res.status(500).json({ error 'حدث خطأ في السيرفر أثناء بدء الاختبار.' });
+    console.error('Start exam error:', err);
+    res.status(500).json({ error: 'حدث خطأ في السيرفر أثناء بدء الاختبار.' });
   }
 });
 
- 2. تسليم الاختبار والاستبيان أو إغلاق الجلسة بسبب غش أو انتهاء وقت
-app.post('apisubmit-exam', async (req, res) = {
+// 2. تسليم الاختبار والاستبيان أو إغلاق الجلسة بسبب غش أو انتهاء وقت
+app.post('/api/submit-exam', async (req, res) => {
   try {
     const {
       sessionId,
@@ -86,8 +87,8 @@ app.post('apisubmit-exam', async (req, res) = {
       statusReason
     } = req.body;
 
-    if (!sessionId  !studentEmail) {
-      return res.status(400).json({ error 'بيانات الجلسة غير مكتملة.' });
+    if (!sessionId || !studentEmail) {
+      return res.status(400).json({ error: 'بيانات الجلسة غير مكتملة.' });
     }
 
     const qRes = await pool.query(
@@ -97,22 +98,24 @@ app.post('apisubmit-exam', async (req, res) = {
     let score = 0;
     const totalQuestions = qRes.rows.length;
 
-    qRes.rows.forEach((q) = {
-      const userAns = Array.isArray(quizAnswers.[q.id])
-         [...quizAnswers[q.id]].map(Number).sort((a, b) = a - b)
-         [];
-      const correctAns = [...q.correct_answers].map(Number).sort((a, b) = a - b);
+    qRes.rows.forEach((q) => {
+      const userAns = Array.isArray(quizAnswers?.[q.id])
+        ? [...quizAnswers[q.id]].map(Number).sort((a, b) => a - b)
+        : [];
+      const correctAns = Array.isArray(q.correct_answers)
+        ? [...q.correct_answers].map(Number).sort((a, b) => a - b)
+        : [];
 
       if (
         userAns.length === correctAns.length &&
-        userAns.every((val, idx) = val === correctAns[idx])
+        userAns.every((val, idx) => val === correctAns[idx])
       ) {
         score++;
       }
     });
 
     const allowedStatuses = ['completed', 'cheated', 'timeout'];
-    const finalStatus = allowedStatuses.includes(sessionStatus)  sessionStatus  'completed';
+    const finalStatus = allowedStatuses.includes(sessionStatus) ? sessionStatus : 'completed';
 
     await pool.query(
       `UPDATE exam_sessions
@@ -120,38 +123,38 @@ app.post('apisubmit-exam', async (req, res) = {
            status_reason = $2,
            score = $3,
            total_questions = $4,
-           quiz_answers = $5jsonb,
-           survey_answers = $6jsonb,
+           quiz_answers = $5::jsonb,
+           survey_answers = $6::jsonb,
            finished_at = NOW()
        WHERE id = $7 AND student_email = $8`,
       [
         finalStatus,
-        statusReason  '',
+        statusReason || '',
         score,
         totalQuestions,
-        JSON.stringify(quizAnswers  {}),
-        JSON.stringify(surveyAnswers  {}),
+        JSON.stringify(quizAnswers || {}),
+        JSON.stringify(surveyAnswers || {}),
         sessionId,
         studentEmail.trim().toLowerCase()
       ]
     );
 
     res.json({
-      message 'تم حفظ النتيجة والبيانات بنجاح',
+      message: 'تم حفظ النتيجة والبيانات بنجاح',
       score,
       totalQuestions,
-      sessionStatus finalStatus
+      sessionStatus: finalStatus
     });
   } catch (err) {
-    console.error('Submit exam error', err);
-    res.status(500).json({ error 'فشل حفظ البيانات في قاعدة البيانات.' });
+    console.error('Submit exam error:', err);
+    res.status(500).json({ error: 'فشل حفظ البيانات في قاعدة البيانات.' });
   }
 });
 
- 3. عرض جميع الجلسات والنتائج وحالات الغش وإجابات الاستبيان
-app.get('apiadminresults', async (req, res) = {
-  if (!process.env.ADMIN_KEY  req.query.key !== process.env.ADMIN_KEY) {
-    return res.status(401).json({ error 'غير مصرح لك بالوصول.' });
+// 3. عرض جميع الجلسات والنتائج وحالات الغش وإجابات الاستبيان
+app.get('/api/admin/results', async (req, res) => {
+  if (!process.env.ADMIN_KEY || req.query.key !== process.env.ADMIN_KEY) {
+    return res.status(401).json({ error: 'غير مصرح لك بالوصول.' });
   }
 
   try {
@@ -163,15 +166,15 @@ app.get('apiadminresults', async (req, res) = {
     );
     res.json(result.rows);
   } catch (err) {
-    console.error('Admin results error', err);
-    res.status(500).json({ error 'خطأ في جلب النتائج.' });
+    console.error('Admin results error:', err);
+    res.status(500).json({ error: 'خطأ في جلب النتائج.' });
   }
 });
 
- 4. ملخص الاستبيان وآراء الطلاب في المادة والسكشن
-app.get('apiadminsurvey-summary', async (req, res) = {
-  if (!process.env.ADMIN_KEY  req.query.key !== process.env.ADMIN_KEY) {
-    return res.status(401).json({ error 'غير مصرح لك بالوصول.' });
+// 4. ملخص الاستبيان وآراء الطلاب في المادة والسكشن
+app.get('/api/admin/survey-summary', async (req, res) => {
+  if (!process.env.ADMIN_KEY || req.query.key !== process.env.ADMIN_KEY) {
+    return res.status(401).json({ error: 'غير مصرح لك بالوصول.' });
   }
 
   try {
@@ -183,57 +186,58 @@ app.get('apiadminsurvey-summary', async (req, res) = {
        FROM exam_sessions`
     );
 
-    const statusCounts = { completed 0, cheated 0, timeout 0, in_progress 0 };
+    const statusCounts = { completed: 0, cheated: 0, timeout: 0, in_progress: 0 };
     const summaryByQuestion = {};
     const openComments = [];
 
-    sQuestions.rows.forEach((sq) = {
+    sQuestions.rows.forEach((sq) => {
       summaryByQuestion[sq.id] = {
-        question_text sq.question_text,
-        section_type sq.section_type,
-        counts {}
+        question_text: sq.question_text,
+        section_type: sq.section_type,
+        counts: {}
       };
     });
 
-    sessions.rows.forEach((row) = {
+    sessions.rows.forEach((row) => {
       if (statusCounts[row.session_status] !== undefined) {
         statusCounts[row.session_status]++;
       }
 
-      const ansObj = row.survey_answers  {};
-      sQuestions.rows.forEach((sq) = {
+      const ansObj = row.survey_answers || {};
+      sQuestions.rows.forEach((sq) => {
         const val = ansObj[sq.id];
         if (!val) return;
 
         if (sq.section_type === 'textarea') {
           openComments.push({
-            student_name row.student_name,
-            question_text sq.question_text,
-            answer val
+            student_name: row.student_name,
+            question_text: sq.question_text,
+            answer: val
           });
         } else {
-          summaryByQuestion[sq.id].counts[val] = (summaryByQuestion[sq.id].counts[val]  0) + 1;
+          summaryByQuestion[sq.id].counts[val] = (summaryByQuestion[sq.id].counts[val] || 0) + 1;
         }
       });
     });
 
     res.json({
-      total_sessions sessions.rows.length,
-      status_counts statusCounts,
-      ratings_and_choices_summary Object.values(summaryByQuestion),
-      open_comments openComments
+      total_sessions: sessions.rows.length,
+      status_counts: statusCounts,
+      ratings_and_choices_summary: Object.values(summaryByQuestion),
+      open_comments: openComments
     });
   } catch (err) {
-    console.error('Survey summary error', err);
-    res.status(500).json({ error 'خطأ في تجميع بيانات الاستبيان.' });
+    console.error('Survey summary error:', err);
+    res.status(500).json({ error: 'خطأ في تجميع بيانات الاستبيان.' });
   }
 });
 
-app.get('', (_req, res) = {
+// إرجاع صفحة الفرونت إند لأي مسار غير /api
+app.get('*', (_req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-const PORT = process.env.PORT  3000;
-app.listen(PORT, () = {
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });
