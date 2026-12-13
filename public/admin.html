@@ -13,6 +13,7 @@
         --green-bg: #dcfce7;
         --red: #dc2626;
         --red-bg: #fee2e2;
+        --orange: #d97706;
         --bg: #f0ebf8;
         --card: #ffffff;
         --text: #1e293b;
@@ -58,6 +59,14 @@
         font-size: 0.9rem;
         font-weight: 700;
       }
+      .points-badge {
+        background: #e2e8f0;
+        color: #334155;
+        padding: 2px 8px;
+        border-radius: 6px;
+        font-size: 0.85rem;
+        margin-right: 6px;
+      }
       .tabs {
         display: flex;
         border-bottom: 1px solid var(--border);
@@ -82,17 +91,20 @@
         background: var(--purple);
         color: #fff;
         border: none;
-        padding: 10px 16px;
+        padding: 10px 14px;
         border-radius: 6px;
         font-weight: 700;
         cursor: pointer;
-        font-size: 0.92rem;
+        font-size: 0.9rem;
       }
       .btn-green {
         background: var(--green);
       }
       .btn-red {
         background: var(--red);
+      }
+      .btn-orange {
+        background: var(--orange);
       }
       .btn-outline {
         background: #fff;
@@ -214,17 +226,25 @@
             <div style="display: flex; gap: 8px; flex-wrap: wrap">
               <button
                 type="button"
+                class="btn btn-orange"
+                onclick="regradeAllStudents()"
+                title="استخدم هذا الزر بعد حذف أو تعديل سؤال في قاعدة البيانات"
+              >
+                🔄 إعادة تصحيح الكل
+              </button>
+              <button
+                type="button"
                 class="btn btn-green"
                 onclick="toggleReleaseAll(true)"
               >
-                إظهار النتيجة لكل الطلاب
+                إظهار النتيجة للكل
               </button>
               <button
                 type="button"
                 class="btn btn-outline"
                 onclick="toggleReleaseAll(false)"
               >
-                إخفاء النتيجة عن الكل
+                إخفاء النتيجة
               </button>
               <button type="button" class="btn" onclick="loadDashboard()">
                 تحديث
@@ -392,6 +412,29 @@
         }
       }
 
+      async function regradeAllStudents() {
+        const confirmRegrade = confirm(
+          "سيتم إعادة حساب درجات كل الطلاب والمجموع النهائي بناءً على الأسئلة ونقاطها الموجودة حالياً في قاعدة البيانات. هل تريد المتابعة؟"
+        );
+        if (!confirmRegrade) return;
+
+        try {
+          const res = await fetch(buildAdminUrl("/api/admin/regrade-all"), {
+            method: "POST",
+            headers: getAdminHeaders(true),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            alert(data.error || "فشل إعادة التصحيح.");
+            return;
+          }
+          alert(data.message);
+          await loadDashboard();
+        } catch (e) {
+          alert("حدث خطأ أثناء الاتصال بالسيرفر.");
+        }
+      }
+
       function switchTab(tabName, btn) {
         document
           .querySelectorAll(".tab-btn")
@@ -506,7 +549,7 @@
 
           const canvasId = `quiz_chart_${q.id}`;
           wrap.innerHTML = `
-            <h4>سؤال ${idx + 1}: ${q.question_text}</h4>
+            <h4>سؤال ${idx + 1}: ${q.question_text} <span class="points-badge">${q.points || 1} درجة</span></h4>
             <div style="max-width:650px; margin:auto;"><canvas id="${canvasId}"></canvas></div>
           `;
           quizBox.appendChild(wrap);
@@ -545,7 +588,7 @@
         sel.innerHTML = dashboardData.questions
           .map(
             (q, i) =>
-              `<option value="${q.id}">سؤال ${i + 1}: ${q.question_text}</option>`,
+              `<option value="${q.id}">سؤال ${i + 1} (${q.points || 1} درجة): ${q.question_text}</option>`,
           )
           .join("");
         renderSingleQuestionStats();
@@ -559,7 +602,7 @@
         const sessions = dashboardData.sessions;
         const opts = Array.isArray(q.options) ? q.options : [];
         const correctList = normalizeAnswers(q.correct_answers, opts);
-        let html = `<h4>${q.question_text}</h4>`;
+        let html = `<h4>${q.question_text} <span class="points-badge">${q.points || 1} درجة</span></h4>`;
 
         opts.forEach((opt) => {
           const optStr = String(opt);
@@ -618,7 +661,7 @@
         let html = `
           <div style="background:#f8fafc; padding:14px; border-radius:8px; margin-bottom:16px; border:1px solid #e2e8f0;">
             <p style="margin:4px 0;"><strong>الاسم:</strong> ${st.student_name} | <strong>البريد:</strong> ${st.student_email} | <strong>كلمة المرور:</strong> ${st.student_password}</p>
-            <p style="margin:4px 0;"><strong>الدرجة:</strong> ${st.score} من ${st.total_questions} | <strong>الحالة:</strong> <span class="status-pill ${stClass}">${stLabel}</span> (${st.status_reason || ""})</p>
+            <p style="margin:4px 0;"><strong>الدرجة النهائية:</strong> ${st.score} من ${st.total_questions} | <strong>الحالة:</strong> <span class="status-pill ${stClass}">${stLabel}</span> (${st.status_reason || ""})</p>
             <p style="margin:4px 0;"><strong>حالة عرض النتيجة للطالب:</strong> ${st.result_released ? "✅ ظاهرة للطالب" : "🔒 مخفية عن الطالب"}</p>
           </div>
         `;
@@ -628,6 +671,7 @@
           const opts = Array.isArray(q.options) ? q.options : [];
           const userList = normalizeAnswers(st.quiz_answers?.[q.id], opts);
           const correctList = normalizeAnswers(q.correct_answers, opts);
+          const qPoints = Number(q.points) || 1;
 
           const sortedUser = [...new Set(userList)].sort();
           const sortedCorrect = [...new Set(correctList)].sort();
@@ -635,8 +679,10 @@
             sortedUser.length === sortedCorrect.length &&
             sortedUser.every((v, i) => v === sortedCorrect[i]);
 
+          const earnedPoints = isQuestionCorrect ? qPoints : 0;
+
           html += `<div class="q-review ${isQuestionCorrect ? "correct-card" : "wrong-card"}">`;
-          html += `<div style="font-weight:700; margin-bottom:8px;">${idx + 1}. ${q.question_text} — <span>${isQuestionCorrect ? "✅ إجابة صحيحة" : "❌ إجابة خاطئة"}</span></div>`;
+          html += `<div style="font-weight:700; margin-bottom:8px;">${idx + 1}. ${q.question_text} <span class="points-badge">${earnedPoints} / ${qPoints} درجة</span> — <span>${isQuestionCorrect ? "✅ إجابة صحيحة" : "❌ إجابة خاطئة"}</span></div>`;
 
           opts.forEach((opt) => {
             const optStr = String(opt);
