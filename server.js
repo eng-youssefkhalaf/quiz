@@ -317,14 +317,19 @@ app.post('/api/admin/release-results', async (req, res) => {
 });
 
 // مسارات الصفحات
-app.get('/results', (_req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'results.html'));
+app.get("/results", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "results.html"));
 });
 
-app.get('/admin', (_req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'admin.html'));
+app.get("/admin", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "admin.html"));
 });
 
 app.get(/.*/, (_req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+  res.sendFile(path.join(__dirname, "public", "index.html"));
+});
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
 });
