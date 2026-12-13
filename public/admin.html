@@ -3,11 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>لوحة تحكم الردود والنتائج - Google Forms Style</title>
+    <title>لوحة تحكم الردود والنتائج</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
       :root {
         --purple: #673ab7;
+        --purple-dark: #512da8;
         --purple-light: #f3e8ff;
         --green: #16a34a;
         --green-bg: #dcfce7;
@@ -16,22 +17,27 @@
         --bg: #f0ebf8;
         --card: #ffffff;
         --text: #1e293b;
+        --muted: #5f6368;
         --border: #dadce0;
       }
+
       * {
         box-sizing: border-box;
         font-family: "Segoe UI", Tahoma, Arial, sans-serif;
       }
+
       body {
         margin: 0;
         background: var(--bg);
         color: var(--text);
       }
+
       .container {
         max-width: 960px;
         margin: 24px auto;
         padding: 0 16px 60px;
       }
+
       .card {
         background: var(--card);
         border: 1px solid var(--border);
@@ -40,9 +46,11 @@
         margin-bottom: 16px;
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
       }
+
       .top-accent {
         border-top: 8px solid var(--purple);
       }
+
       .header-flex {
         display: flex;
         justify-content: space-between;
@@ -50,6 +58,7 @@
         flex-wrap: wrap;
         gap: 12px;
       }
+
       .badge-count {
         background: var(--purple);
         color: #fff;
@@ -57,12 +66,15 @@
         border-radius: 999px;
         font-size: 0.9rem;
         font-weight: 700;
+        margin-right: 6px;
       }
+
       .tabs {
         display: flex;
         border-bottom: 1px solid var(--border);
         margin-top: 16px;
       }
+
       .tab-btn {
         flex: 1;
         padding: 12px;
@@ -70,14 +82,16 @@
         border: none;
         font-size: 1rem;
         font-weight: 700;
-        color: #5f6368;
+        color: var(--muted);
         cursor: pointer;
         border-bottom: 3px solid transparent;
       }
+
       .tab-btn.active {
         color: var(--purple);
         border-bottom-color: var(--purple);
       }
+
       .btn {
         background: var(--purple);
         color: #fff;
@@ -88,43 +102,63 @@
         cursor: pointer;
         font-size: 0.92rem;
       }
+
+      .btn:hover {
+        opacity: 0.94;
+      }
+
+      .btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+
       .btn-green {
         background: var(--green);
       }
+
       .btn-red {
         background: var(--red);
       }
+
       .btn-outline {
         background: #fff;
         color: var(--purple);
         border: 1px solid var(--purple);
       }
+
       input,
       select {
         padding: 10px 12px;
         border: 1px solid var(--border);
         border-radius: 6px;
         font-size: 1rem;
+        background: #fff;
       }
+
       .chart-wrapper {
         max-width: 480px;
         margin: 16px auto;
       }
+
       .hidden {
         display: none !important;
       }
+
       .q-review {
         border: 1px solid var(--border);
         border-radius: 8px;
         padding: 16px;
         margin-bottom: 14px;
       }
+
       .q-review.correct-card {
         border-right: 6px solid var(--green);
       }
+
       .q-review.wrong-card {
         border-right: 6px solid var(--red);
       }
+
       .opt-box {
         padding: 8px 12px;
         border-radius: 6px;
@@ -132,19 +166,23 @@
         border: 1px solid #e2e8f0;
         display: flex;
         justify-content: space-between;
+        gap: 10px;
       }
+
       .opt-correct {
         background: var(--green-bg);
         border-color: var(--green);
         color: #14532d;
         font-weight: 700;
       }
+
       .opt-wrong {
         background: var(--red-bg);
         border-color: var(--red);
         color: #7f1d1d;
         font-weight: 700;
       }
+
       .comment-item {
         background: #f8fafc;
         padding: 10px 14px;
@@ -152,37 +190,60 @@
         border-right: 4px solid var(--purple);
         margin-bottom: 8px;
       }
+
       .status-pill {
         padding: 3px 10px;
         border-radius: 999px;
         font-size: 0.85rem;
         font-weight: 700;
       }
+
       .st-completed {
         background: var(--green-bg);
         color: #14532d;
       }
+
       .st-cheated {
         background: var(--red-bg);
         color: #7f1d1d;
       }
+
       .st-timeout {
         background: #fef3c7;
         color: #92400e;
       }
+
       .st-in_progress {
         background: #e0f2fe;
         color: #075985;
+      }
+
+      .banner-msg {
+        padding: 10px 14px;
+        border-radius: 6px;
+        margin-top: 12px;
+        font-weight: 700;
+        font-size: 0.92rem;
+      }
+
+      .banner-ok {
+        background: var(--green-bg);
+        color: #14532d;
+      }
+
+      .banner-err {
+        background: var(--red-bg);
+        color: #7f1d1d;
       }
     </style>
   </head>
   <body>
     <div class="container">
+      <!-- شاشة تسجيل الدخول بمفتاح الأدمن (مكان واحد فقط لإدخال المفتاح) -->
       <div id="loginCard" class="card top-accent">
-        <h2>دخول لوحة تحكم المدرس (الردود والإحصائيات)</h2>
-        <p>
-          أدخل مفتاح الأدمن (ADMIN_KEY) لعرض الردود والرسوم البيانية وإدارة
-          إظهار النتائج.
+        <h2>دخول لوحة تحكم المدرس (الردود والنتائج)</h2>
+        <p style="color: var(--muted)">
+          أدخل مفتاح الأدمن (ADMIN_KEY) لعرض الردود والرسوم البيانية وإدارة إظهار النتائج.
         </p>
         <div style="display: flex; gap: 10px; flex-wrap: wrap">
           <input
@@ -190,14 +251,16 @@
             id="adminKeyInput"
             placeholder="أدخل ADMIN_KEY هنا"
             style="flex: 1; min-width: 240px"
+            onkeydown="if (event.key === 'Enter') loadDashboard();"
           />
-          <button class="btn" onclick="loadDashboard()">
+          <button id="loginBtn" class="btn" onclick="loadDashboard()">
             دخول وعرض الردود
           </button>
         </div>
-        <p id="loginError" style="color: var(--red); font-weight: 700"></p>
+        <p id="loginError" style="color: var(--red); font-weight: 700; margin-top: 10px"></p>
       </div>
 
+      <!-- لوحة التحكم بعد التحقق من المفتاح -->
       <div id="dashboardContent" class="hidden">
         <div class="card top-accent">
           <div class="header-flex">
@@ -208,7 +271,7 @@
               </h2>
               <p
                 id="statsLine"
-                style="margin: 6px 0 0; color: #5f6368; font-weight: 600"
+                style="margin: 6px 0 0; color: var(--muted); font-weight: 600"
               ></p>
             </div>
             <div style="display: flex; gap: 8px; flex-wrap: wrap">
@@ -219,8 +282,11 @@
                 إخفاء النتيجة عن الكل
               </button>
               <button class="btn" onclick="loadDashboard()">تحديث</button>
+              <button class="btn btn-outline" onclick="logoutAdmin()">خروج</button>
             </div>
           </div>
+
+          <div id="actionBanner" class="banner-msg hidden"></div>
 
           <div class="tabs">
             <button class="tab-btn active" onclick="switchTab('summary', this)">
@@ -248,9 +314,9 @@
 
         <div id="tab-question" class="hidden">
           <div class="card">
-            <label style="font-weight: 700"
-              >اختر السؤال لعرض تحليل إجاباته:</label
-            >
+            <label for="questionSelector" style="font-weight: 700">
+              اختر السؤال لعرض تحليل إجاباته:
+            </label>
             <select
               id="questionSelector"
               style="width: 100%; margin-top: 8px"
@@ -264,7 +330,9 @@
           <div class="card">
             <div class="header-flex">
               <div style="flex: 1; min-width: 260px">
-                <label style="font-weight: 700">اختر الطالب:</label>
+                <label for="studentSelector" style="font-weight: 700">
+                  اختر الطالب:
+                </label>
                 <select
                   id="studentSelector"
                   style="width: 100%; margin-top: 6px"
@@ -280,7 +348,8 @@
     </div>
 
     <script>
-      let adminKey = "";
+      const STORAGE_KEY = "admin_dashboard_key";
+      let adminKey = sessionStorage.getItem(STORAGE_KEY) || "";
       let dashboardData = null;
       let activeCharts = [];
 
@@ -293,48 +362,107 @@
         "#0099c6",
         "#dd4477",
       ];
+
+      // استرجاع المفتاح تلقائيًا عند فتح الصفحة إذا كان محفوظًا في الجلسة الحالية
+      window.addEventListener("DOMContentLoaded", () => {
+        const inputEl = document.getElementById("adminKeyInput");
+        if (adminKey && inputEl) {
+          inputEl.value = adminKey;
+          loadDashboard();
+        }
+      });
+
+      function showBanner(message, isError = false) {
+        const banner = document.getElementById("actionBanner");
+        banner.textContent = message;
+        banner.className = `banner-msg ${isError ? "banner-err" : "banner-ok"}`;
+        banner.classList.remove("hidden");
+      }
+
+      function clearBanner() {
+        const banner = document.getElementById("actionBanner");
+        banner.textContent = "";
+        banner.classList.add("hidden");
+      }
+
+      function logoutAdmin() {
+        adminKey = "";
+        dashboardData = null;
+        sessionStorage.removeItem(STORAGE_KEY);
+        activeCharts.forEach((c) => c.destroy());
+        activeCharts = [];
+
+        const inputEl = document.getElementById("adminKeyInput");
+        if (inputEl) inputEl.value = "";
+        document.getElementById("loginError").textContent = "";
+        clearBanner();
+        document.getElementById("dashboardContent").classList.add("hidden");
+        document.getElementById("loginCard").classList.remove("hidden");
+      }
+
+      async function adminFetch(url, options = {}) {
+        const keyToSend = adminKey;
+        const headers = {
+          ...(options.headers || {}),
+          "x-admin-key": keyToSend,
+        };
+        return fetch(url, { ...options, headers });
+      }
 
       async function loadDashboard() {
         const inputEl = document.getElementById("adminKeyInput");
         const typedKey = inputEl ? inputEl.value.trim() : "";
-        const activeKey = (typedKey || adminKey || "").trim();
+        const candidateKey = (typedKey || adminKey || "").trim();
+        const errEl = document.getElementById("loginError");
+        const loginBtn = document.getElementById("loginBtn");
 
-        if (!activeKey) {
-          document.getElementById("loginError").textContent =
-            "يرجى إدخال مفتاح الأدمن أولاً.";
+        if (!candidateKey) {
+          errEl.textContent = "يرجى إدخال مفتاح الأدمن أولاً.";
           return;
         }
 
+        // نضبط adminKey مؤقتًا لإرسال الهيدر، ونحفظه فقط بعد تأكيد نجاح الطلب من السيرفر
+        const previousKey = adminKey;
+        adminKey = candidateKey;
+
         try {
-          const res = await fetch(
-            `/api/admin/dashboard?key=${encodeURIComponent(activeKey)}`,
-            {
-              headers: { "x-admin-key": activeKey },
-            }
-          );
+          if (loginBtn) loginBtn.disabled = true;
+          const res = await adminFetch("/api/admin/dashboard");
           const data = await res.json();
+
           if (!res.ok) {
-            document.getElementById("loginError").textContent =
-              data.error || "خطأ في الدخول";
+            adminKey = previousKey;
+            sessionStorage.removeItem(STORAGE_KEY);
+            errEl.textContent = data.error || "مفتاح الأدمن غير صحيح.";
+            document.getElementById("dashboardContent").classList.add("hidden");
+            document.getElementById("loginCard").classList.remove("hidden");
             return;
           }
 
-          adminKey = activeKey;
-          if (inputEl) inputEl.value = activeKey;
-          dashboardData = data;
-          document.getElementById("loginError").textContent = "";
+          sessionStorage.setItem(STORAGE_KEY, adminKey);
+          if (inputEl) inputEl.value = adminKey;
+
+          dashboardData = {
+            sessions: Array.isArray(data.sessions) ? data.sessions : [],
+            questions: Array.isArray(data.questions) ? data.questions : [],
+            surveyQuestions: Array.isArray(data.surveyQuestions)
+              ? data.surveyQuestions
+              : [],
+          };
+
+          errEl.textContent = "";
           document.getElementById("loginCard").classList.add("hidden");
-          document
-            .getElementById("dashboardContent")
-            .classList.remove("hidden");
+          document.getElementById("dashboardContent").classList.remove("hidden");
 
           renderHeaderStats();
           renderSummaryCharts();
           populateQuestionSelector();
           populateStudentSelector();
-        } catch (e) {
-          document.getElementById("loginError").textContent =
-            "تعذر الاتصال بالسيرفر.";
+        } catch (err) {
+          adminKey = previousKey;
+          errEl.textContent = "تعذر الاتصال بالسيرفر.";
+        } finally {
+          if (loginBtn) loginBtn.disabled = false;
         }
       }
 
@@ -352,639 +480,8 @@
 
       function renderHeaderStats() {
         const sessions = dashboardData.sessions;
-        document.getElementById("totalResponsesBadge").textContent =
-          sessions.length;
-        const completed = sessions.filter(
-          (s) => s.session_status === "completed"
-        ).length;
-        const cheated = sessions.filter(
-          (s) => s.session_status === "cheated"
-        ).length;
-        const timeout = sessions.filter(
-          (s) => s.session_status === "timeout"
-        ).length;
-        document.getElementById("statsLine").textContent =
-          `مكتمل: ${completed} | غش: ${cheated} | انتهاء وقت: ${timeout}`;
-      }
+        document.getElementById("totalResponsesBadge").textContent = sessions.length;
 
-      function renderSummaryCharts() {
-        activeCharts.forEach((c) => c.destroy());
-        activeCharts = [];
-
-        const surveyBox = document.getElementById("surveyChartsContainer");
-        const quizBox = document.getElementById("quizChartsContainer");
-        surveyBox.innerHTML = "";
-        quizBox.innerHTML = "";
-
-        const sessions = dashboardData.sessions;
-
-        dashboardData.surveyQuestions.forEach((sq, idx) => {
-          const wrap = document.createElement("div");
-          wrap.className = "q-review";
-
-          if (sq.section_type === "textarea") {
-            let html = `<h4>${idx + 1}. ${sq.question_text}</h4>`;
-            const comments = sessions
-              .filter((s) => s.survey_answers && s.survey_answers[sq.id])
-              .map(
-                (s) =>
-                  `<div class="comment-item"><strong>${s.student_name}:</strong> ${s.survey_answers[sq.id]}</div>`
-              );
-            html += comments.length
-              ? comments.join("")
-              : "<p style='color:#64748b;'>لا توجد تعليقات بعد.</p>";
-            wrap.innerHTML = html;
-            surveyBox.appendChild(wrap);
-            return;
-          }
-
-          const labels = sq.options || [];
-          const counts = labels.map(
-            (lbl) =>
-              sessions.filter(
-                (s) => s.survey_answers && s.survey_answers[sq.id] === lbl
-              ).length
-          );
-          const totalAns = counts.reduce((a, b) => a + b, 0);
-
-          const canvasId = `survey_chart_${sq.id}`;
-          wrap.innerHTML = `
-            <h4>${idx + 1}. ${sq.question_text}</h4>
-            <p style="color:#5f6368; font-size:0.9rem;">${totalAns} ردا</p>
-            <div class="chart-wrapper"><canvas id="${canvasId}"></canvas></div>
-          `;
-          surveyBox.appendChild(wrap);
-
-          const ctx = document.getElementById(canvasId).getContext("2d");
-          activeCharts.push(
-            new Chart(ctx, {
-              type: "pie",
-              data: {
-                labels,
-                datasets: [{ data: counts, backgroundColor: PIE_COLORS }],
-              },
-              options: {
-                plugins: {
-                  legend: { position: "left", labels: { font: { size: 13 } } },
-                },
-              },
-            })
-          );
-        });
-
-        dashboardData.questions.forEach((q, idx) => {
-          const wrap = document.createElement("div");
-          wrap.className = "q-review";
-          const labels = q.options.map(
-            (o, i) => `خيار ${i + 1}: ${o.slice(0, 45)}...`
-          );
-          const counts = q.options.map(
-            (_, optIdx) =>
-              sessions.filter(
-                (s) =>
-                  Array.isArray(s.quiz_answers?.[q.id]) &&
-                  s.quiz_answers[q.id].includes(optIdx)
-              ).length
-          );
-          const bgColors = q.options.map((_, optIdx) =>
-            q.correct_answers.includes(optIdx) ? "#16a34a" : "#94a3b8"
-          );
-
-          const canvasId = `quiz_chart_${q.id}`;
-          wrap.innerHTML = `
-            <h4>سؤال ${idx + 1}: ${q.question_text}</h4>
-            <div style="max-width:650px; margin:auto;"><canvas id="${canvasId}"></canvas></div>
-          `;
-          quizBox.appendChild(wrap);
-
-          const ctx = document.getElementById(canvasId).getContext("2d");
-          activeCharts.push(
-            new Chart(ctx, {
-              type: "bar",
-              data: {
-                labels,
-                datasets: [
-                  {
-                    label: "عدد الطلاب",
-                    data: counts,
-                    backgroundColor: bgColors,
-                  },
-                ],
-              },
-              options: {
-                indexAxis: "y",
-                plugins: { legend: { display: false } },
-                scales: { x: { beginAtZero: true, ticks: { stepSize: 1 } } },
-              },
-            })
-          );
-        });
-      }
-
-      function populateQuestionSelector() {
-        const sel = document.getElementById("questionSelector");
-        sel.innerHTML = dashboardData.questions
-          .map(
-            (q, i) =>
-              `<option value="${q.id}">سؤال ${i + 1}: ${q.question_text}</option>`
-          )
-          .join("");
-        renderSingleQuestionStats();
-      }
-
-      function renderSingleQuestionStats() {
-        const qId = Number(document.getElementById("questionSelector").value);
-        const q = dashboardData.questions.find((item) => item.id === qId);
-        if (!q) return;
-
-        const sessions = dashboardData.sessions;
-        let html = `<h4>${q.question_text}</h4>`;
-        q.options.forEach((opt, optIdx) => {
-          const count = sessions.filter(
-            (s) =>
-              Array.isArray(s.quiz_answers?.[q.id]) &&
-              s.quiz_answers[q.id].includes(optIdx)
-          ).length;
-          const isCorrect = q.correct_answers.includes(optIdx);
-          html += `
-            <div class="opt-box ${isCorrect ? "opt-correct" : ""}">
-              <span>${isCorrect ? "✔ " : ""}${opt}</span>
-              <strong>${count} طالب</strong>
-            </div>
-          `;
-        });
-        document.getElementById("singleQuestionStatsBox").innerHTML = html;
-      }
-
-      function populateStudentSelector() {
-        const sel = document.getElementById("studentSelector");
-        if (dashboardData.sessions.length === 0) {
-          sel.innerHTML = "<option>لا يوجد طلاب بعد</option>";
-          document.getElementById("individualStudentCard").innerHTML = "";
-          document.getElementById("individualReleaseBox").innerHTML = "";
-          return;
-        }
-        sel.innerHTML = dashboardData.sessions
-          .map(
-            (s) =>
-              `<option value="${s.id}">${s.student_name} (${s.student_email}) - ${s.score}/${s.total_questions}</option>`
-          )
-          .join("");
-        renderIndividualStudent();
-      }
-
-      function renderIndividualStudent() {
-        const sId = Number(document.getElementById("studentSelector").value);
-        const st = dashboardData.sessions.find((item) => item.id === sId);
-        if (!st) return;
-
-        const releaseBox = document.getElementById("individualReleaseBox");
-        releaseBox.innerHTML = st.result_released
-          ? `<button class="btn btn-red" onclick="toggleReleaseSingle(${st.id}, false)">إخفاء النتيجة عن هذا الطالب</button>`
-          : `<button class="btn btn-green" onclick="toggleReleaseSingle(${st.id}, true)">إظهار النتيجة لهذا الطالب</button>`;
-
-        const statusMap = {
-          completed: ["مكتمل", "st-completed"],
-          cheated: ["محاولة غش", "st-cheated"],
-          timeout: ["انتهى الوقت", "st-timeout"],
-          in_progress: ["قيد الحل", "st-in_progress"],
-        };
-        const [stLabel, stClass] = statusMap[st.session_status] || [
-          st.session_status,
-          "",
-        ];
-
-        let html = `
-          <div style="background:#f8fafc; padding:14px; border-radius:8px; margin-bottom:16px; border:1px solid #e2e8f0;">
-            <p style="margin:4px 0;"><strong>الاسم:</strong> ${st.student_name} | <strong>البريد:</strong> ${st.student_email} | <strong>كلمة المرور:</strong> ${st.student_password}</p>
-            <p style="margin:4px 0;"><strong>الدرجة:</strong> ${st.score} من ${st.total_questions} | <strong>الحالة:</strong> <span class="status-pill ${stClass}">${stLabel}</span> (${st.status_reason || ""})</p>
-            <p style="margin:4px 0;"><strong>حالة عرض النتيجة للطالب:</strong> ${st.result_released ? "✅ ظاهرة للطالب" : "🔒 مخفية عن الطالب"}</p>
-          </div>
-        `;
-
-        dashboardData.questions.forEach((q, idx) => {
-          const userAns = Array.isArray(st.quiz_answers?.[q.id])
-            ? st.quiz_answers[q.id].map(Number)
-            : [];
-          const correctAns = q.correct_answers.map(Number);
-          const sortedUser = [...userAns].sort((a, b) => a - b);
-          const sortedCorrect = [...correctAns].sort((a, b) => a - b);
-          const isQuestionCorrect =
-            sortedUser.length === sortedCorrect.length &&
-            sortedUser.every((v, i) => v === sortedCorrect[i]);
-
-          html += `<div class="q-review ${isQuestionCorrect ? "correct-card" : "wrong-card"}">`;
-          html += `<div style="font-weight:700; margin-bottom:8px;">${idx + 1}. ${q.question_text} — <span>${isQuestionCorrect ? "✅ إجابة صحيحة" : "❌ إجابة خاطئة"}</span></div>`;
-
-          q.options.forEach((opt, optIdx) => {
-            const picked = userAns.includes(optIdx);
-            const isRight = correctAns.includes(optIdx);
-            let cls = "";
-            let tag = "";
-
-            if (isRight) {
-              cls = "opt-correct";
-              tag = picked ? "✔ إجابة الطالب (صحيحة)" : "✔ الإجابة الصحيحة";
-            } else if (picked && !isRight) {
-              cls = "opt-wrong";
-              tag = "✖ اختيار الطالب (خطأ)";
-            }
-
-            html += `<div class="opt-box ${cls}"><span>${opt}</span><span>${tag}</span></div>`;
-          });
-          html += `</div>`;
-        });
-
-        document.getElementById("individualStudentCard").innerHTML = html;
-      }
-
-      async function toggleReleaseSingle(studentId, released) {
-        await fetch(
-          `/api/admin/release-results?key=${encodeURIComponent(adminKey)}`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "x-admin-key": adminKey,
-            },
-            body: JSON.stringify({ studentId, released }),
-          }
-        );
-        await loadDashboard();
-        document.getElementById("studentSelector").value = studentId;
-        renderIndividualStudent();
-      }
-
-      async function toggleReleaseAll(released) {
-        const res = await fetch(
-          `/api/admin/release-results?key=${encodeURIComponent(adminKey)}`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "x-admin-key": adminKey,
-            },
-            body: JSON.stringify({ releaseAll: true, released }),
-          }
-        );
-        const data = await res.json();
-        alert(data.message || "تم التحديث");
-        await loadDashboard();
-      }
-    </script>
-  </body>
-</html><!doctype html>
-<html lang="ar" dir="rtl">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>لوحة تحكم الردود والنتائج - Google Forms Style</title>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <style>
-      :root {
-        --purple: #673ab7;
-        --purple-light: #f3e8ff;
-        --green: #16a34a;
-        --green-bg: #dcfce7;
-        --red: #dc2626;
-        --red-bg: #fee2e2;
-        --bg: #f0ebf8;
-        --card: #ffffff;
-        --text: #1e293b;
-        --border: #dadce0;
-      }
-      * {
-        box-sizing: border-box;
-        font-family: "Segoe UI", Tahoma, Arial, sans-serif;
-      }
-      body {
-        margin: 0;
-        background: var(--bg);
-        color: var(--text);
-      }
-      .container {
-        max-width: 960px;
-        margin: 24px auto;
-        padding: 0 16px 60px;
-      }
-      .card {
-        background: var(--card);
-        border: 1px solid var(--border);
-        border-radius: 10px;
-        padding: 20px 24px;
-        margin-bottom: 16px;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
-      }
-      .top-accent {
-        border-top: 8px solid var(--purple);
-      }
-      .header-flex {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 12px;
-      }
-      .badge-count {
-        background: var(--purple);
-        color: #fff;
-        padding: 3px 10px;
-        border-radius: 999px;
-        font-size: 0.9rem;
-        font-weight: 700;
-      }
-      .tabs {
-        display: flex;
-        border-bottom: 1px solid var(--border);
-        margin-top: 16px;
-      }
-      .tab-btn {
-        flex: 1;
-        padding: 12px;
-        background: none;
-        border: none;
-        font-size: 1rem;
-        font-weight: 700;
-        color: #5f6368;
-        cursor: pointer;
-        border-bottom: 3px solid transparent;
-      }
-      .tab-btn.active {
-        color: var(--purple);
-        border-bottom-color: var(--purple);
-      }
-      .btn {
-        background: var(--purple);
-        color: #fff;
-        border: none;
-        padding: 10px 16px;
-        border-radius: 6px;
-        font-weight: 700;
-        cursor: pointer;
-        font-size: 0.92rem;
-      }
-      .btn-green {
-        background: var(--green);
-      }
-      .btn-red {
-        background: var(--red);
-      }
-      .btn-outline {
-        background: #fff;
-        color: var(--purple);
-        border: 1px solid var(--purple);
-      }
-      input,
-      select {
-        padding: 10px 12px;
-        border: 1px solid var(--border);
-        border-radius: 6px;
-        font-size: 1rem;
-      }
-      .chart-wrapper {
-        max-width: 480px;
-        margin: 16px auto;
-      }
-      .hidden {
-        display: none !important;
-      }
-      .q-review {
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        padding: 16px;
-        margin-bottom: 14px;
-      }
-      .q-review.correct-card {
-        border-right: 6px solid var(--green);
-      }
-      .q-review.wrong-card {
-        border-right: 6px solid var(--red);
-      }
-      .opt-box {
-        padding: 8px 12px;
-        border-radius: 6px;
-        margin: 6px 0;
-        border: 1px solid #e2e8f0;
-        display: flex;
-        justify-content: space-between;
-      }
-      .opt-correct {
-        background: var(--green-bg);
-        border-color: var(--green);
-        color: #14532d;
-        font-weight: 700;
-      }
-      .opt-wrong {
-        background: var(--red-bg);
-        border-color: var(--red);
-        color: #7f1d1d;
-        font-weight: 700;
-      }
-      .comment-item {
-        background: #f8fafc;
-        padding: 10px 14px;
-        border-radius: 6px;
-        border-right: 4px solid var(--purple);
-        margin-bottom: 8px;
-      }
-      .status-pill {
-        padding: 3px 10px;
-        border-radius: 999px;
-        font-size: 0.85rem;
-        font-weight: 700;
-      }
-      .st-completed {
-        background: var(--green-bg);
-        color: #14532d;
-      }
-      .st-cheated {
-        background: var(--red-bg);
-        color: #7f1d1d;
-      }
-      .st-timeout {
-        background: #fef3c7;
-        color: #92400e;
-      }
-      .st-in_progress {
-        background: #e0f2fe;
-        color: #075985;
-      }
-    </style>
-  </head>
-  <body>
-    <div class="container">
-      <div id="loginCard" class="card top-accent">
-        <h2>دخول لوحة تحكم المدرس (الردود والإحصائيات)</h2>
-        <p>
-          أدخل مفتاح الأدمن (ADMIN_KEY) لعرض الردود والرسوم البيانية وإدارة
-          إظهار النتائج.
-        </p>
-        <div style="display: flex; gap: 10px; flex-wrap: wrap">
-          <input
-            type="password"
-            id="adminKeyInput"
-            placeholder="أدخل ADMIN_KEY هنا"
-            style="flex: 1; min-width: 240px"
-          />
-          <button class="btn" onclick="loadDashboard()">
-            دخول وعرض الردود
-          </button>
-        </div>
-        <p id="loginError" style="color: var(--red); font-weight: 700"></p>
-      </div>
-
-      <div id="dashboardContent" class="hidden">
-        <div class="card top-accent">
-          <div class="header-flex">
-            <div>
-              <h2 style="margin: 0">
-                الردود
-                <span id="totalResponsesBadge" class="badge-count">0</span>
-              </h2>
-              <p
-                id="statsLine"
-                style="margin: 6px 0 0; color: #5f6368; font-weight: 600"
-              ></p>
-            </div>
-            <div style="display: flex; gap: 8px; flex-wrap: wrap">
-              <button class="btn btn-green" onclick="toggleReleaseAll(true)">
-                إظهار النتيجة لكل الطلاب
-              </button>
-              <button class="btn btn-outline" onclick="toggleReleaseAll(false)">
-                إخفاء النتيجة عن الكل
-              </button>
-              <button class="btn" onclick="loadDashboard()">تحديث</button>
-            </div>
-          </div>
-
-          <div class="tabs">
-            <button class="tab-btn active" onclick="switchTab('summary', this)">
-              ملخص (رسوم بيانية)
-            </button>
-            <button class="tab-btn" onclick="switchTab('question', this)">
-              السؤال
-            </button>
-            <button class="tab-btn" onclick="switchTab('individual', this)">
-              فردي (لكل طالب)
-            </button>
-          </div>
-        </div>
-
-        <div id="tab-summary">
-          <div class="card">
-            <h3>ملخص تقييمات الاستبيان (رأي الطلاب في المادة والسكشن)</h3>
-            <div id="surveyChartsContainer"></div>
-          </div>
-          <div class="card">
-            <h3>ملخص أداء الطلاب في أسئلة الاختبار</h3>
-            <div id="quizChartsContainer"></div>
-          </div>
-        </div>
-
-        <div id="tab-question" class="hidden">
-          <div class="card">
-            <label style="font-weight: 700"
-              >اختر السؤال لعرض تحليل إجاباته:</label
-            >
-            <select
-              id="questionSelector"
-              style="width: 100%; margin-top: 8px"
-              onchange="renderSingleQuestionStats()"
-            ></select>
-            <div id="singleQuestionStatsBox" style="margin-top: 16px"></div>
-          </div>
-        </div>
-
-        <div id="tab-individual" class="hidden">
-          <div class="card">
-            <div class="header-flex">
-              <div style="flex: 1; min-width: 260px">
-                <label style="font-weight: 700">اختر الطالب:</label>
-                <select
-                  id="studentSelector"
-                  style="width: 100%; margin-top: 6px"
-                  onchange="renderIndividualStudent()"
-                ></select>
-              </div>
-              <div id="individualReleaseBox"></div>
-            </div>
-            <div id="individualStudentCard" style="margin-top: 16px"></div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <script>
-      let adminKey = "";
-      let dashboardData = null;
-      let activeCharts = [];
-
-      const PIE_COLORS = [
-        "#3366cc",
-        "#dc3912",
-        "#ff9900",
-        "#109618",
-        "#990099",
-        "#0099c6",
-        "#dd4477",
-      ];
-
-      async function loadDashboard() {
-        const inputEl = document.getElementById("adminKeyInput");
-        const candidateKey = inputEl ? inputEl.value.trim() : "";
-        const activeKey = candidateKey || adminKey;
-
-        if (!activeKey) {
-          document.getElementById("loginError").textContent =
-            "يرجى إدخال مفتاح الأدمن أولاً.";
-          return;
-        }
-
-        try {
-          const res = await fetch(
-            `/api/admin/dashboard?key=${encodeURIComponent(activeKey)}`,
-          );
-          const data = await res.json();
-          if (!res.ok) {
-            document.getElementById("loginError").textContent =
-              data.error || "خطأ في الدخول";
-            return;
-          }
-
-          adminKey = activeKey;
-          dashboardData = data;
-          document.getElementById("loginError").textContent = "";
-          document.getElementById("loginCard").classList.add("hidden");
-          document
-            .getElementById("dashboardContent")
-            .classList.remove("hidden");
-
-          renderHeaderStats();
-          renderSummaryCharts();
-          populateQuestionSelector();
-          populateStudentSelector();
-        } catch (e) {
-          document.getElementById("loginError").textContent =
-            "تعذر الاتصال بالسيرفر.";
-        }
-      }
-
-      function switchTab(tabName, btn) {
-        document
-          .querySelectorAll(".tab-btn")
-          .forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        ["summary", "question", "individual"].forEach((t) => {
-          document
-            .getElementById(`tab-${t}`)
-            .classList.toggle("hidden", t !== tabName);
-        });
-      }
-
-      function renderHeaderStats() {
-        const sessions = dashboardData.sessions;
-        document.getElementById("totalResponsesBadge").textContent =
-          sessions.length;
         const completed = sessions.filter(
           (s) => s.session_status === "completed",
         ).length;
@@ -994,8 +491,12 @@
         const timeout = sessions.filter(
           (s) => s.session_status === "timeout",
         ).length;
+        const inProgress = sessions.filter(
+          (s) => s.session_status === "in_progress",
+        ).length;
+
         document.getElementById("statsLine").textContent =
-          `مكتمل: ${completed} | غش: ${cheated} | انتهاء وقت: ${timeout}`;
+          `مكتمل: ${completed} | غش: ${cheated} | انتهاء وقت: ${timeout} | قيد الحل: ${inProgress}`;
       }
 
       function renderSummaryCharts() {
@@ -1009,111 +510,156 @@
 
         const sessions = dashboardData.sessions;
 
-        dashboardData.surveyQuestions.forEach((sq, idx) => {
-          const wrap = document.createElement("div");
-          wrap.className = "q-review";
+        // 1. أسئلة الاستبيان (survey_questions)
+        if (dashboardData.surveyQuestions.length === 0) {
+          surveyBox.innerHTML =
+            "<p style='color:#64748b;'>لا توجد أسئلة استبيان.</p>";
+        } else {
+          dashboardData.surveyQuestions.forEach((sq, idx) => {
+            const wrap = document.createElement("div");
+            wrap.className = "q-review";
 
-          if (sq.section_type === "textarea") {
-            let html = `<h4>${idx + 1}. ${sq.question_text}</h4>`;
-            const comments = sessions
-              .filter((s) => s.survey_answers && s.survey_answers[sq.id])
-              .map(
-                (s) =>
-                  `<div class="comment-item"><strong>${s.student_name}:</strong> ${s.survey_answers[sq.id]}</div>`,
-              );
-            html += comments.length
-              ? comments.join("")
-              : "<p style='color:#64748b;'>لا توجد تعليقات بعد.</p>";
-            wrap.innerHTML = html;
+            if (sq.section_type === "textarea") {
+              let html = `<h4>${idx + 1}. ${sq.question_text}</h4>`;
+              const comments = sessions
+                .filter(
+                  (s) =>
+                    s.survey_answers &&
+                    typeof s.survey_answers[sq.id] === "string" &&
+                    s.survey_answers[sq.id].trim() !== "",
+                )
+                .map(
+                  (s) =>
+                    `<div class="comment-item"><strong>${s.student_name}:</strong> ${s.survey_answers[sq.id]}</div>`,
+                );
+              html += comments.length
+                ? comments.join("")
+                : "<p style='color:#64748b;'>لا توجد تعليقات بعد.</p>";
+              wrap.innerHTML = html;
+              surveyBox.appendChild(wrap);
+              return;
+            }
+
+            const labels = Array.isArray(sq.options) ? sq.options : [];
+            const counts = labels.map(
+              (lbl) =>
+                sessions.filter(
+                  (s) => s.survey_answers && s.survey_answers[sq.id] === lbl,
+                ).length,
+            );
+            const totalAns = counts.reduce((a, b) => a + b, 0);
+
+            const canvasId = `survey_chart_${sq.id}`;
+            wrap.innerHTML = `
+              <h4>${idx + 1}. ${sq.question_text}</h4>
+              <p style="color:#5f6368; font-size:0.9rem;">${totalAns} رد</p>
+              <div class="chart-wrapper"><canvas id="${canvasId}"></canvas></div>
+            `;
             surveyBox.appendChild(wrap);
-            return;
-          }
 
-          const labels = sq.options || [];
-          const counts = labels.map(
-            (lbl) =>
-              sessions.filter(
-                (s) => s.survey_answers && s.survey_answers[sq.id] === lbl,
-              ).length,
-          );
-          const totalAns = counts.reduce((a, b) => a + b, 0);
-
-          const canvasId = `survey_chart_${sq.id}`;
-          wrap.innerHTML = `
-            <h4>${idx + 1}. ${sq.question_text}</h4>
-            <p style="color:#5f6368; font-size:0.9rem;">${totalAns} ردا</p>
-            <div class="chart-wrapper"><canvas id="${canvasId}"></canvas></div>
-          `;
-          surveyBox.appendChild(wrap);
-
-          const ctx = document.getElementById(canvasId).getContext("2d");
-          activeCharts.push(
-            new Chart(ctx, {
-              type: "pie",
-              data: {
-                labels,
-                datasets: [{ data: counts, backgroundColor: PIE_COLORS }],
-              },
-              options: {
-                plugins: {
-                  legend: { position: "left", labels: { font: { size: 13 } } },
-                },
-              },
-            }),
-          );
-        });
-
-        dashboardData.questions.forEach((q, idx) => {
-          const wrap = document.createElement("div");
-          wrap.className = "q-review";
-          const labels = q.options.map(
-            (o, i) => `خيار ${i + 1}: ${o.slice(0, 45)}...`,
-          );
-          const counts = q.options.map(
-            (_, optIdx) =>
-              sessions.filter(
-                (s) =>
-                  Array.isArray(s.quiz_answers?.[q.id]) &&
-                  s.quiz_answers[q.id].includes(optIdx),
-              ).length,
-          );
-          const bgColors = q.options.map((_, optIdx) =>
-            q.correct_answers.includes(optIdx) ? "#16a34a" : "#94a3b8",
-          );
-
-          const canvasId = `quiz_chart_${q.id}`;
-          wrap.innerHTML = `
-            <h4>سؤال ${idx + 1}: ${q.question_text}</h4>
-            <div style="max-width:650px; margin:auto;"><canvas id="${canvasId}"></canvas></div>
-          `;
-          quizBox.appendChild(wrap);
-
-          const ctx = document.getElementById(canvasId).getContext("2d");
-          activeCharts.push(
-            new Chart(ctx, {
-              type: "bar",
-              data: {
-                labels,
-                datasets: [
-                  {
-                    label: "عدد الطلاب",
-                    data: counts,
-                    backgroundColor: bgColors,
+            const canvasEl = document.getElementById(canvasId);
+            if (canvasEl && labels.length > 0 && totalAns > 0) {
+              const ctx = canvasEl.getContext("2d");
+              activeCharts.push(
+                new Chart(ctx, {
+                  type: "pie",
+                  data: {
+                    labels,
+                    datasets: [{ data: counts, backgroundColor: PIE_COLORS }],
                   },
-                ],
-              },
-              options: {
-                indexAxis: "y",
-                plugins: { legend: { display: false } },
-                scales: { x: { beginAtZero: true, ticks: { stepSize: 1 } } },
-              },
-            }),
-          );
-        });
+                  options: {
+                    plugins: {
+                      legend: {
+                        position: "left",
+                        labels: { font: { size: 13 } },
+                      },
+                    },
+                  },
+                }),
+              );
+            } else if (canvasEl) {
+              canvasEl.parentElement.innerHTML =
+                "<p style='color:#64748b; text-align:center;'>لا توجد ردود كافية لرسم المخطط.</p>";
+            }
+          });
+        }
+
+        // 2. أسئلة الاختبار (questions)
+        if (dashboardData.questions.length === 0) {
+          quizBox.innerHTML =
+            "<p style='color:#64748b;'>لا توجد أسئلة اختبار.</p>";
+        } else {
+          dashboardData.questions.forEach((q, idx) => {
+            const wrap = document.createElement("div");
+            wrap.className = "q-review";
+
+            const options = Array.isArray(q.options) ? q.options : [];
+            const correctAnswers = Array.isArray(q.correct_answers)
+              ? q.correct_answers.map(Number)
+              : [];
+
+            const labels = options.map((o, i) => {
+              const text = String(o ?? "");
+              return `خيار ${i + 1}: ${text.length > 45 ? text.slice(0, 45) + "..." : text}`;
+            });
+
+            const counts = options.map(
+              (_, optIdx) =>
+                sessions.filter(
+                  (s) =>
+                    Array.isArray(s.quiz_answers?.[q.id]) &&
+                    s.quiz_answers[q.id].map(Number).includes(optIdx),
+                ).length,
+            );
+
+            const bgColors = options.map((_, optIdx) =>
+              correctAnswers.includes(optIdx) ? "#16a34a" : "#94a3b8",
+            );
+
+            const canvasId = `quiz_chart_${q.id}`;
+            wrap.innerHTML = `
+              <h4>سؤال ${idx + 1}: ${q.question_text}</h4>
+              <div style="max-width:650px; margin:auto;"><canvas id="${canvasId}"></canvas></div>
+            `;
+            quizBox.appendChild(wrap);
+
+            const canvasEl = document.getElementById(canvasId);
+            if (canvasEl && options.length > 0) {
+              const ctx = canvasEl.getContext("2d");
+              activeCharts.push(
+                new Chart(ctx, {
+                  type: "bar",
+                  data: {
+                    labels,
+                    datasets: [
+                      {
+                        label: "عدد الطلاب",
+                        data: counts,
+                        backgroundColor: bgColors,
+                      },
+                    ],
+                  },
+                  options: {
+                    indexAxis: "y",
+                    plugins: { legend: { display: false } },
+                    scales: {
+                      x: { beginAtZero: true, ticks: { stepSize: 1 } },
+                    },
+                  },
+                }),
+              );
+            }
+          });
+        }
       }
 
       function populateQuestionSelector() {
         const sel = document.getElementById("questionSelector");
+        if (dashboardData.questions.length === 0) {
+          sel.innerHTML = "<option>لا توجد أسئلة</option>";
+          document.getElementById("singleQuestionStatsBox").innerHTML = "";
+          return;
+        }
         sel.innerHTML = dashboardData.questions
           .map(
             (q, i) =>
@@ -1125,18 +671,23 @@
 
       function renderSingleQuestionStats() {
         const qId = Number(document.getElementById("questionSelector").value);
-        const q = dashboardData.questions.find((item) => item.id === qId);
+        const q = dashboardData.questions.find((item) => Number(item.id) === qId);
         if (!q) return;
 
         const sessions = dashboardData.sessions;
+        const options = Array.isArray(q.options) ? q.options : [];
+        const correctAnswers = Array.isArray(q.correct_answers)
+          ? q.correct_answers.map(Number)
+          : [];
+
         let html = `<h4>${q.question_text}</h4>`;
-        q.options.forEach((opt, optIdx) => {
+        options.forEach((opt, optIdx) => {
           const count = sessions.filter(
             (s) =>
               Array.isArray(s.quiz_answers?.[q.id]) &&
-              s.quiz_answers[q.id].includes(optIdx),
+              s.quiz_answers[q.id].map(Number).includes(optIdx),
           ).length;
-          const isCorrect = q.correct_answers.includes(optIdx);
+          const isCorrect = correctAnswers.includes(optIdx);
           html += `
             <div class="opt-box ${isCorrect ? "opt-correct" : ""}">
               <span>${isCorrect ? "✔ " : ""}${opt}</span>
@@ -1166,7 +717,7 @@
 
       function renderIndividualStudent() {
         const sId = Number(document.getElementById("studentSelector").value);
-        const st = dashboardData.sessions.find((item) => item.id === sId);
+        const st = dashboardData.sessions.find((item) => Number(item.id) === sId);
         if (!st) return;
 
         const releaseBox = document.getElementById("individualReleaseBox");
@@ -1188,7 +739,7 @@
         let html = `
           <div style="background:#f8fafc; padding:14px; border-radius:8px; margin-bottom:16px; border:1px solid #e2e8f0;">
             <p style="margin:4px 0;"><strong>الاسم:</strong> ${st.student_name} | <strong>البريد:</strong> ${st.student_email} | <strong>كلمة المرور:</strong> ${st.student_password}</p>
-            <p style="margin:4px 0;"><strong>الدرجة:</strong> ${st.score} من ${st.total_questions} | <strong>الحالة:</strong> <span class="status-pill ${stClass}">${stLabel}</span> (${st.status_reason || ""})</p>
+            <p style="margin:4px 0;"><strong>الدرجة:</strong> ${st.score} من ${st.total_questions} | <strong>الحالة:</strong> <span class="status-pill ${stClass}">${stLabel}</span> ${st.status_reason ? `(${st.status_reason})` : ""}</p>
             <p style="margin:4px 0;"><strong>حالة عرض النتيجة للطالب:</strong> ${st.result_released ? "✅ ظاهرة للطالب" : "🔒 مخفية عن الطالب"}</p>
           </div>
         `;
@@ -1197,8 +748,9 @@
           const userAns = Array.isArray(st.quiz_answers?.[q.id])
             ? st.quiz_answers[q.id].map(Number)
             : [];
-          const correctAns = q.correct_answers.map(Number);
-
+          const correctAns = Array.isArray(q.correct_answers)
+            ? q.correct_answers.map(Number)
+            : [];
           const sortedUser = [...userAns].sort((a, b) => a - b);
           const sortedCorrect = [...correctAns].sort((a, b) => a - b);
           const isQuestionCorrect =
@@ -1208,7 +760,8 @@
           html += `<div class="q-review ${isQuestionCorrect ? "correct-card" : "wrong-card"}">`;
           html += `<div style="font-weight:700; margin-bottom:8px;">${idx + 1}. ${q.question_text} — <span>${isQuestionCorrect ? "✅ إجابة صحيحة" : "❌ إجابة خاطئة"}</span></div>`;
 
-          q.options.forEach((opt, optIdx) => {
+          const options = Array.isArray(q.options) ? q.options : [];
+          options.forEach((opt, optIdx) => {
             const picked = userAns.includes(optIdx);
             const isRight = correctAns.includes(optIdx);
             let cls = "";
@@ -1231,31 +784,46 @@
       }
 
       async function toggleReleaseSingle(studentId, released) {
-        await fetch(
-          `/api/admin/release-results?key=${encodeURIComponent(adminKey)}`,
-          {
+        try {
+          const res = await adminFetch("/api/admin/release-results", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ studentId, released }),
-          },
-        );
-        await loadDashboard();
-        document.getElementById("studentSelector").value = studentId;
-        renderIndividualStudent();
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showBanner(data.error || "تعذر تحديث حالة الطالب.", true);
+            return;
+          }
+          showBanner(data.message || "تم تحديث حالة الطالب بنجاح.", false);
+          await loadDashboard();
+          const sel = document.getElementById("studentSelector");
+          if (sel) {
+            sel.value = String(studentId);
+            renderIndividualStudent();
+          }
+        } catch (err) {
+          showBanner("تعذر الاتصال بالسيرفر.", true);
+        }
       }
 
       async function toggleReleaseAll(released) {
-        const res = await fetch(
-          `/api/admin/release-results?key=${encodeURIComponent(adminKey)}`,
-          {
+        try {
+          const res = await adminFetch("/api/admin/release-results", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ releaseAll: true, released }),
-          },
-        );
-        const data = await res.json();
-        alert(data.message || "تم التحديث");
-        await loadDashboard();
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showBanner(data.error || "تعذر تحديث النتائج.", true);
+            return;
+          }
+          showBanner(data.message || "تم التحديث بنجاح.", false);
+          await loadDashboard();
+        } catch (err) {
+          showBanner("تعذر الاتصال بالسيرفر.", true);
+        }
       }
     </script>
   </body>
