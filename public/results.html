@@ -124,7 +124,7 @@
         <label for="passInput">كلمة المرور *</label>
         <input type="password" id="passInput" placeholder="أدخل كلمة المرور" />
 
-        <button class="btn" onclick="checkResult()">عرض النتيجة</button>
+        <button type="button" class="btn" onclick="checkResult()">عرض النتيجة</button>
       </div>
 
       <div id="reviewBox" class="hidden">
@@ -141,6 +141,19 @@
     </div>
 
     <script>
+      function normalizeAnswers(rawList, options) {
+        if (!Array.isArray(rawList)) return [];
+        const opts = Array.isArray(options) ? options : [];
+        return rawList
+          .map((val) => {
+            if (typeof val === "number") {
+              return opts[val] !== undefined ? String(opts[val]) : "";
+            }
+            return val !== undefined && val !== null ? String(val) : "";
+          })
+          .filter((v) => v.trim() !== "");
+      }
+
       async function checkResult() {
         const msgBox = document.getElementById("msgBox");
         msgBox.style.display = "none";
@@ -188,23 +201,24 @@
           list.innerHTML = "";
 
           data.questions.forEach((q, idx) => {
-            const userAns = Array.isArray(st.quiz_answers?.[q.id])
-              ? st.quiz_answers[q.id].map(Number)
-              : [];
-            const correctAns = q.correct_answers.map(Number);
+            const opts = Array.isArray(q.options) ? q.options : [];
+            const userList = normalizeAnswers(st.quiz_answers?.[q.id], opts);
+            const correctList = normalizeAnswers(q.correct_answers, opts);
+
+            const sortedUser = [...new Set(userList)].sort();
+            const sortedCorrect = [...new Set(correctList)].sort();
             const isCorrect =
-              userAns.length === correctAns.length &&
-              [...userAns]
-                .sort()
-                .every((v, i) => v === [...correctAns].sort()[i]);
+              sortedUser.length === sortedCorrect.length &&
+              sortedUser.every((v, i) => v === sortedCorrect[i]);
 
             const card = document.createElement("div");
             card.className = `q-card ${isCorrect ? "correct" : "wrong"}`;
 
             let html = `<div style="font-weight:700; margin-bottom:10px;">${idx + 1}. ${q.question_text} — <span>${isCorrect ? "✅ صحيح" : "❌ خطأ"}</span></div>`;
-            q.options.forEach((opt, optIdx) => {
-              const picked = userAns.includes(optIdx);
-              const right = correctAns.includes(optIdx);
+            opts.forEach((opt) => {
+              const optStr = String(opt);
+              const picked = userList.includes(optStr);
+              const right = correctList.includes(optStr);
               let cls = "";
               let label = "";
 
@@ -216,7 +230,7 @@
                 label = "✖ إجابتك (خاطئة)";
               }
 
-              html += `<div class="opt-row ${cls}"><span>${opt}</span><span>${label}</span></div>`;
+              html += `<div class="opt-row ${cls}"><span>${optStr}</span><span>${label}</span></div>`;
             });
 
             card.innerHTML = html;
