@@ -272,7 +272,7 @@
 
         <div id="tab-manage" class="hidden">
           <div class="card">
-            <h3 style="margin-top: 0">1. إنشاء كويز جديد أو تعديل كويز حالي (مع إمكانية رفع ملف PDF)</h3>
+            <h3 style="margin-top: 0">1. إنشاء كويز جديد أو تعديل كويز حالي (مع استيراد الأسئلة من PDF تلقائيًا)</h3>
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
               <div>
                 <label style="display:block; font-weight:700; margin-bottom:6px;">اسم الكويز *</label>
@@ -291,6 +291,14 @@
                 <input type="file" id="quizPdfFile" accept="application/pdf" style="width:100%; padding:7px;" />
               </div>
             </div>
+
+            <div style="margin-top:10px; display:flex; align-items:center; gap:8px;">
+              <input type="checkbox" id="autoImportOnCreateCheckbox" checked style="width:18px; height:18px;" />
+              <label for="autoImportOnCreateCheckbox" style="font-weight:600; cursor:pointer;">
+                استخراج الأسئلة والإجابات الصحيحة من ملف الـ PDF وإضافتها للكويز تلقائيًا عند الحفظ
+              </label>
+            </div>
+
             <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
               <button type="button" id="saveQuizBtn" class="btn btn-green">💾 حفظ الكويز</button>
               <button type="button" id="resetQuizFormBtn" class="btn btn-outline">مسح الحقول / كويز جديد</button>
@@ -299,7 +307,40 @@
           </div>
 
           <div class="card">
-            <h3 style="margin-top: 0">2. إضافة سؤال إلى الكويز</h3>
+            <h3 style="margin-top: 0">2. استيراد الأسئلة والإجابات من ملف PDF إلى كويز موجود (عبر الباك إند)</h3>
+            <p style="color:#5f6368; margin-top:0;">
+              ارفع ملف PDF وسيقوم السيرفر بتحليله واستخراج الأسئلة والاختيارات والإجابات الصحيحة وإضافتها دفعة واحدة.
+            </p>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
+              <div>
+                <label style="display:block; font-weight:700; margin-bottom:6px;">الكويز المستهدف *</label>
+                <select id="importPdfQuizSelect" style="width:100%;"></select>
+              </div>
+              <div>
+                <label style="display:block; font-weight:700; margin-bottom:6px;">درجة كل سؤال</label>
+                <input type="number" id="importPdfPointsInput" value="1" min="1" style="width:100%;" />
+              </div>
+              <div>
+                <label style="display:block; font-weight:700; margin-bottom:6px;">ملف PDF للأسئلة والإجابات *</label>
+                <input type="file" id="importPdfFileInput" accept="application/pdf" style="width:100%; padding:7px;" />
+              </div>
+            </div>
+
+            <div style="margin-top:10px; display:flex; align-items:center; gap:8px;">
+              <input type="checkbox" id="replaceExistingQuestionsCheckbox" style="width:18px; height:18px;" />
+              <label for="replaceExistingQuestionsCheckbox" style="font-weight:600; cursor:pointer; color:#b45309;">
+                حذف الأسئلة الحالية في هذا الكويز واستبدالها بأسئلة ملف الـ PDF
+              </label>
+            </div>
+
+            <div style="margin-top:12px;">
+              <button type="button" id="importPdfBackendBtn" class="btn btn-teal">📥 استيراد الأسئلة من PDF إلى النظام</button>
+            </div>
+            <div id="importPdfBackendStatus" style="margin-top:10px; font-weight:700;"></div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-top: 0">3. إضافة سؤال يدويًا إلى الكويز</h3>
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
               <div>
                 <label style="display:block; font-weight:700; margin-bottom:6px;">الكويز التابع له السؤال *</label>
@@ -527,6 +568,8 @@ DELETE" style="width:100%; padding:10px; border:1px solid var(--border); border-
         const accessPassword = document.getElementById("quizPassInput").value.trim();
         const durationMinutes = Number(document.getElementById("quizDurationInput").value) || 20;
         const fileInput = document.getElementById("quizPdfFile");
+        const autoImportQuestions = document.getElementById("autoImportOnCreateCheckbox").checked;
+        const saveBtn = document.getElementById("saveQuizBtn");
 
         let pdfName = null;
         let pdfData = null;
@@ -541,17 +584,89 @@ DELETE" style="width:100%; padding:10px; border:1px solid var(--border); border-
           : buildAdminUrl("/api/admin/quizzes");
         const method = editingQuizId ? "PUT" : "POST";
 
-        const res = await fetch(url, {
-          method,
-          headers: getAdminHeaders(true),
-          body: JSON.stringify({ title, accessPassword, durationMinutes, pdfName, pdfData })
-        });
-        const data = await res.json();
-        if (!res.ok) return alert(data.error || "تعذر حفظ الكويز.");
+        saveBtn.disabled = true;
+        saveBtn.textContent = "جاري الحفظ...";
 
-        alert(data.message || "تم الحفظ.");
-        resetQuizForm();
-        await loadDashboard();
+        try {
+          const res = await fetch(url, {
+            method,
+            headers: getAdminHeaders(true),
+            body: JSON.stringify({
+              title,
+              accessPassword,
+              durationMinutes,
+              pdfName,
+              pdfData,
+              autoImportQuestions
+            })
+          });
+          const data = await res.json();
+          if (!res.ok) return alert(data.error || "تعذر حفظ الكويز.");
+
+          alert(data.message || "تم الحفظ.");
+          resetQuizForm();
+          await loadDashboard();
+        } finally {
+          saveBtn.disabled = false;
+          if (!editingQuizId) saveBtn.textContent = "💾 حفظ الكويز";
+        }
+      }
+
+      async function importPdfToExistingQuiz() {
+        const quizId = Number(document.getElementById("importPdfQuizSelect").value);
+        const defaultPoints = Number(document.getElementById("importPdfPointsInput").value) || 1;
+        const replaceExisting = document.getElementById("replaceExistingQuestionsCheckbox").checked;
+        const fileInput = document.getElementById("importPdfFileInput");
+        const statusEl = document.getElementById("importPdfBackendStatus");
+        const btn = document.getElementById("importPdfBackendBtn");
+
+        if (!quizId) {
+          statusEl.style.color = "var(--red)";
+          statusEl.textContent = "يرجى اختيار الكويز المستهدف أولاً.";
+          return;
+        }
+        if (!fileInput.files || !fileInput.files[0]) {
+          statusEl.style.color = "var(--red)";
+          statusEl.textContent = "يرجى اختيار ملف PDF أولاً.";
+          return;
+        }
+
+        btn.disabled = true;
+        statusEl.style.color = "var(--purple)";
+        statusEl.textContent = "جاري رفع الملف وتحليله في السيرفر وإدخال الأسئلة...";
+
+        try {
+          const file = fileInput.files[0];
+          const pdfData = await fileToBase64(file);
+
+          const res = await fetch(buildAdminUrl(`/api/admin/quizzes/${quizId}/import-pdf`), {
+            method: "POST",
+            headers: getAdminHeaders(true),
+            body: JSON.stringify({
+              pdfName: file.name,
+              pdfData,
+              defaultPoints,
+              replaceExisting
+            })
+          });
+
+          const data = await res.json();
+          if (!res.ok) {
+            statusEl.style.color = "var(--red)";
+            statusEl.textContent = data.error || "فشل استيراد الأسئلة من PDF.";
+            return;
+          }
+
+          statusEl.style.color = "var(--green)";
+          statusEl.textContent = data.message || "تم الاستيراد بنجاح.";
+          fileInput.value = "";
+          await loadDashboard();
+        } catch (err) {
+          statusEl.style.color = "var(--red)";
+          statusEl.textContent = err.message || "حدث خطأ أثناء الاتصال بالسيرفر.";
+        } finally {
+          btn.disabled = false;
+        }
       }
 
       async function deleteQuiz(quizId) {
@@ -634,9 +749,17 @@ DELETE" style="width:100%; padding:10px; border:1px solid var(--border); border-
         }).join("") || "<p style='color:#64748b;'>لا توجد كويزات بعد.</p>";
 
         const qSelect = document.getElementById("newQQuizSelect");
+        const importSelect = document.getElementById("importPdfQuizSelect");
         const currentTarget = selectedQuizId !== "all" ? String(selectedQuizId) : (quizzes[0] ? String(quizzes[0].id) : "");
-        qSelect.innerHTML = quizzes.map((qz) => `<option value="${qz.id}">${qz.title}</option>`).join("");
-        if (currentTarget) qSelect.value = currentTarget;
+
+        const optionsHtml = quizzes.map((qz) => `<option value="${qz.id}">${qz.title}</option>`).join("");
+        qSelect.innerHTML = optionsHtml;
+        if (importSelect) importSelect.innerHTML = optionsHtml;
+
+        if (currentTarget) {
+          qSelect.value = currentTarget;
+          if (importSelect) importSelect.value = currentTarget;
+        }
 
         const { questions } = getFilteredData();
         document.getElementById("manageQuestionsList").innerHTML = questions.map((q, idx) => `
@@ -994,6 +1117,7 @@ DELETE" style="width:100%; padding:10px; border:1px solid var(--border); border-
       document.getElementById("studentSelector").addEventListener("change", renderIndividualStudent);
       document.getElementById("saveQuizBtn").addEventListener("click", saveQuiz);
       document.getElementById("resetQuizFormBtn").addEventListener("click", resetQuizForm);
+      document.getElementById("importPdfBackendBtn").addEventListener("click", importPdfToExistingQuiz);
       document.getElementById("addQuestionBtn").addEventListener("click", addNewQuestion);
 
       document.querySelectorAll(".tab-btn").forEach((btn) => {
