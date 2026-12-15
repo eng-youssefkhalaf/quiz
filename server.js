@@ -6,7 +6,7 @@ const { Pool } = require('pg');
 
 const app = express();
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '15mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 const pool = new Pool({
@@ -137,7 +137,7 @@ app.post('/api/start-exam', async (req, res) => {
     }
 
     const existing = await pool.query(
-      'SELECT id FROM exam_sessions WHERE student_email = $1 AND quiz_id = $2',
+      'SELECT id FROM exam_sessions WHERE student_email = \$1 AND quiz_id = \$2',
       [studentEmail, quizId]
     );
 
@@ -204,7 +204,7 @@ app.post('/api/submit-exam', async (req, res) => {
     }
 
     const sessionCheck = await pool.query(
-      'SELECT id, quiz_id FROM exam_sessions WHERE id = $1 AND student_email = $2',
+      'SELECT id, quiz_id FROM exam_sessions WHERE id = \$1 AND student_email = \$2',
       [sessionId, studentEmail.trim().toLowerCase()]
     );
 
@@ -216,7 +216,7 @@ app.post('/api/submit-exam', async (req, res) => {
 
     const qRes = sessionQuizId
       ? await pool.query(
-          'SELECT id, options, correct_answers, points FROM questions WHERE quiz_id = $1 ORDER BY question_order ASC',
+          'SELECT id, options, correct_answers, points FROM questions WHERE quiz_id = \$1 ORDER BY question_order ASC',
           [sessionQuizId]
         )
       : await pool.query(
@@ -270,7 +270,7 @@ app.post('/api/admin/regrade-all', async (req, res) => {
     const [qRes, sRes] = await Promise.all([
       pool.query('SELECT id, quiz_id, options, correct_answers, points FROM questions'),
       targetQuizId
-        ? pool.query('SELECT id, quiz_id, quiz_answers FROM exam_sessions WHERE quiz_id = $1', [targetQuizId])
+        ? pool.query('SELECT id, quiz_id, quiz_answers FROM exam_sessions WHERE quiz_id = \$1', [targetQuizId])
         : pool.query('SELECT id, quiz_id, quiz_answers FROM exam_sessions')
     ]);
 
@@ -284,7 +284,7 @@ app.post('/api/admin/regrade-all', async (req, res) => {
 
       const { score, totalPoints } = calculateStudentGrade(session.quiz_answers, quizQuestions);
       await pool.query(
-        'UPDATE exam_sessions SET score = $1, total_questions = $2 WHERE id = $3',
+        'UPDATE exam_sessions SET score = \$1, total_questions = \$2 WHERE id = \$3',
         [score, totalPoints, session.id]
       );
     }
@@ -299,7 +299,7 @@ app.post('/api/admin/regrade-all', async (req, res) => {
   }
 });
 
-// 4. صفحة نتيجة الطالب (يدعم تحديد quizId عند تعدد الكويزات لنفس البريد)
+// 4. صفحة نتيجة الطالب
 app.post('/api/student-result', async (req, res) => {
   try {
     const email = String(req.body.studentEmail || '').trim().toLowerCase();
@@ -383,14 +383,14 @@ app.post('/api/student-result', async (req, res) => {
   }
 });
 
-// 5. لوحة تحكم الأدمن (ترجع الكويزات، الجلسات، الأسئلة، والاستبيان)
+// 5. لوحة تحكم الأدمن
 app.get('/api/admin/dashboard', async (req, res) => {
   if (!verifyAdmin(req, res)) return;
 
   try {
     const [quizzesRes, sessionsRes, questionsRes, surveyRes] = await Promise.all([
       pool.query(
-        `SELECT id, title, access_password, duration_minutes, is_active
+        `SELECT id, title, access_password, duration_minutes, is_active, pdf_name
          FROM quizzes
          ORDER BY id ASC`
       ),
@@ -427,7 +427,175 @@ app.get('/api/admin/dashboard', async (req, res) => {
   }
 });
 
-// 6. إظهار أو إخفاء النتيجة (لطالب، أو لكل طلاب كويز محدد، أو للكل)
+// إنشاء كويز جديد
+app.post('/api/admin/quizzes', async (req, res) => {
+  if (!verifyAdmin(req, res)) return;
+
+  try {
+    const title = String(req.body.title || '').trim();
+    const accessPassword = String(req.body.accessPassword || '').trim();
+    const durationMinutes = Number(req.body.durationMinutes) || 20;
+    const pdfName = req.body.pdfName ? String(req.body.pdfName).trim() : null;
+    const pdfData = req.body.pdfData ? String(req.body.pdfData) : null;
+
+    if (!title || !accessPassword || durationMinutes < 1) {
+      return res.status(400).json({
+        error: 'يرجى إدخال عنوان الكويز، كلمة السر الخاصة به، ومدة صحيحة بالدقائق.'
+      });
+    }
+
+    const result = await pool.query(
+      `INSERT INTO quizzes (title, access_password, duration_minutes, is_active, pdf_name, pdf_data)
+       VALUES ($1, $2, $3, TRUE, $4, $5)
+       RETURNING id, title, access_password, duration_minutes, is_active, pdf_name`,
+      [title, accessPassword, durationMinutes, pdfName, pdfData]
+    );
+
+    res.json({ ok: true, quiz: result.rows[0], message: 'تم إنشاء الكويز بنجاح.' });
+  } catch (err) {
+    console.error('Create quiz error:', err);
+    res.status(500).json({ error: 'تعذر إنشاء الكويز.' });
+  }
+});
+
+// تعديل بيانات كويز
+app.put('/api/admin/quizzes/:id', async (req, res) => {
+  if (!verifyAdmin(req, res)) return;
+
+  try {
+    const quizId = Number(req.params.id);
+    const title = String(req.body.title || '').trim();
+    const accessPassword = String(req.body.accessPassword || '').trim();
+    const durationMinutes = Number(req.body.durationMinutes) || 20;
+    const pdfName = req.body.pdfName ? String(req.body.pdfName).trim() : null;
+    const pdfData = req.body.pdfData ? String(req.body.pdfData) : null;
+
+    if (!quizId || !title || !accessPassword) {
+      return res.status(400).json({ error: 'بيانات الكويز غير مكتملة.' });
+    }
+
+    const updated = pdfData
+      ? await pool.query(
+          `UPDATE quizzes
+           SET title = $1, access_password = $2, duration_minutes = $3, pdf_name = $4, pdf_data = $5
+           WHERE id = $6
+           RETURNING id, title, access_password, duration_minutes, is_active, pdf_name`,
+          [title, accessPassword, durationMinutes, pdfName, pdfData, quizId]
+        )
+      : await pool.query(
+          `UPDATE quizzes
+           SET title = $1, access_password = $2, duration_minutes = $3
+           WHERE id = $4
+           RETURNING id, title, access_password, duration_minutes, is_active, pdf_name`,
+          [title, accessPassword, durationMinutes, quizId]
+        );
+
+    if (updated.rows.length === 0) {
+      return res.status(404).json({ error: 'الكويز غير موجود.' });
+    }
+
+    res.json({ ok: true, quiz: updated.rows[0], message: 'تم تحديث بيانات الكويز بنجاح.' });
+  } catch (err) {
+    console.error('Update quiz error:', err);
+    res.status(500).json({ error: 'تعذر تحديث بيانات الكويز.' });
+  }
+});
+
+// حذف كويز
+app.delete('/api/admin/quizzes/:id', async (req, res) => {
+  if (!verifyAdmin(req, res)) return;
+
+  try {
+    const quizId = Number(req.params.id);
+    await pool.query('DELETE FROM quizzes WHERE id = \$1', [quizId]);
+    res.json({ ok: true, message: 'تم حذف الكويز.' });
+  } catch (err) {
+    console.error('Delete quiz error:', err);
+    res.status(500).json({ error: 'تعذر حذف الكويز.' });
+  }
+});
+
+// تحميل أو عرض ملف PDF المرتبط بكويز معين
+app.get('/api/admin/quizzes/:id/pdf', async (req, res) => {
+  if (!verifyAdmin(req, res)) return;
+
+  try {
+    const quizId = Number(req.params.id);
+    const r = await pool.query('SELECT pdf_name, pdf_data FROM quizzes WHERE id = \$1', [quizId]);
+    if (r.rows.length === 0 || !r.rows[0].pdf_data) {
+      return res.status(404).json({ error: 'لا يوجد ملف PDF مرفق بهذا الكويز.' });
+    }
+
+    const base64Part = String(r.rows[0].pdf_data).split(',').pop();
+    const buffer = Buffer.from(base64Part, 'base64');
+    const fileName = encodeURIComponent(r.rows[0].pdf_name || `quiz-${quizId}.pdf`);
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${fileName}"`);
+    res.send(buffer);
+  } catch (err) {
+    console.error('Get quiz PDF error:', err);
+    res.status(500).json({ error: 'تعذر فتح ملف PDF.' });
+  }
+});
+
+// إضافة سؤال جديد لكويز محدد
+app.post('/api/admin/questions', async (req, res) => {
+  if (!verifyAdmin(req, res)) return;
+
+  try {
+    const quizId = Number(req.body.quizId);
+    const questionType = req.body.questionType === 'checkbox' ? 'checkbox' : 'mcq';
+    const questionText = String(req.body.questionText || '').trim();
+    const options = Array.isArray(req.body.options)
+      ? req.body.options.map((o) => String(o).trim()).filter(Boolean)
+      : [];
+    const correctAnswers = Array.isArray(req.body.correctAnswers)
+      ? req.body.correctAnswers.map((c) => String(c).trim()).filter(Boolean)
+      : [];
+    const points = Number(req.body.points) || 1;
+
+    if (!quizId || !questionText || options.length < 2 || correctAnswers.length === 0) {
+      return res.status(400).json({
+        error: 'يرجى اختيار الكويز، كتابة نص السؤال، إدخال خيارين على الأقل، وتحديد إجابة صحيحة واحدة على الأقل.'
+      });
+    }
+
+    const orderRes = await pool.query(
+      'SELECT COALESCE(MAX(question_order), 0) + 1 AS next_order FROM questions WHERE quiz_id = \$1',
+      [quizId]
+    );
+    const nextOrder = orderRes.rows[0].next_order;
+
+    const ins = await pool.query(
+      `INSERT INTO questions (quiz_id, question_order, question_type, question_text, options, correct_answers, points)
+       VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7)
+       RETURNING id, quiz_id, question_order, question_type, question_text, options, correct_answers, points`,
+      [quizId, nextOrder, questionType, questionText, JSON.stringify(options), JSON.stringify(correctAnswers), points]
+    );
+
+    res.json({ ok: true, question: ins.rows[0], message: 'تمت إضافة السؤال بنجاح.' });
+  } catch (err) {
+    console.error('Add question error:', err);
+    res.status(500).json({ error: 'تعذر إضافة السؤال.' });
+  }
+});
+
+// حذف سؤال
+app.delete('/api/admin/questions/:id', async (req, res) => {
+  if (!verifyAdmin(req, res)) return;
+
+  try {
+    const questionId = Number(req.params.id);
+    await pool.query('DELETE FROM questions WHERE id = \$1', [questionId]);
+    res.json({ ok: true, message: 'تم حذف السؤال.' });
+  } catch (err) {
+    console.error('Delete question error:', err);
+    res.status(500).json({ error: 'تعذر حذف السؤال.' });
+  }
+});
+
+// 6. إظهار أو إخفاء النتيجة
 app.post('/api/admin/release-results', async (req, res) => {
   if (!verifyAdmin(req, res)) return;
 
@@ -436,7 +604,7 @@ app.post('/api/admin/release-results', async (req, res) => {
     const state = Boolean(released);
 
     if (releaseAll && quizId) {
-      await pool.query('UPDATE exam_sessions SET result_released = $1 WHERE quiz_id = $2', [
+      await pool.query('UPDATE exam_sessions SET result_released = \$1 WHERE quiz_id = \$2', [
         state,
         Number(quizId)
       ]);
@@ -449,7 +617,7 @@ app.post('/api/admin/release-results', async (req, res) => {
     }
 
     if (releaseAll) {
-      await pool.query('UPDATE exam_sessions SET result_released = $1', [state]);
+      await pool.query('UPDATE exam_sessions SET result_released = \$1', [state]);
       return res.json({
         ok: true,
         message: state ? 'تم إظهار النتيجة لجميع الطلاب بنجاح.' : 'تم إخفاء النتيجة عن جميع الطلاب.'
@@ -461,7 +629,7 @@ app.post('/api/admin/release-results', async (req, res) => {
     }
 
     await pool.query(
-      'UPDATE exam_sessions SET result_released = $1 WHERE id = $2',
+      'UPDATE exam_sessions SET result_released = \$1 WHERE id = \$2',
       [state, studentId]
     );
 
@@ -477,18 +645,4 @@ app.post('/api/admin/release-results', async (req, res) => {
 
 // مسارات الصفحات
 app.get('/results', (_req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'results.html'));
-});
-
-app.get('/admin', (_req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'admin.html'));
-});
-
-app.get(/.*/, (_req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'index.html'));
-});
-
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
+  res.sendFile(path.join(__
