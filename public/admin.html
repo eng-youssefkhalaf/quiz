@@ -98,6 +98,10 @@
         cursor: pointer;
         font-size: 0.9rem;
       }
+      .btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
       .btn-green {
         background: var(--green);
       }
@@ -207,11 +211,11 @@
             placeholder="أدخل ADMIN_KEY هنا"
             style="flex: 1; min-width: 240px"
           />
-          <button type="button" class="btn" onclick="loadDashboard()">
+          <button type="button" id="loginBtn" class="btn">
             دخول وعرض الردود
           </button>
         </div>
-        <p id="loginError" style="color: var(--red); font-weight: 700"></p>
+        <p id="loginError" style="color: var(--red); font-weight: 700; margin-top: 10px;"></p>
       </div>
 
       <div id="dashboardContent" class="hidden">
@@ -230,35 +234,35 @@
             <div style="display: flex; gap: 8px; flex-wrap: wrap">
               <button
                 type="button"
+                id="exportPdfBtn"
                 class="btn btn-teal"
-                onclick="exportQuestionsToPdf()"
                 title="تصدير الأسئلة مع تظليل الإجابات الصحيحة بالأخضر إلى PDF"
               >
                 📄 تصدير الأسئلة PDF
               </button>
               <button
                 type="button"
+                id="regradeBtn"
                 class="btn btn-orange"
-                onclick="regradeAllStudents()"
                 title="استخدم هذا الزر بعد حذف أو تعديل سؤال في قاعدة البيانات"
               >
                 🔄 إعادة تصحيح الكل
               </button>
               <button
                 type="button"
+                id="releaseAllBtn"
                 class="btn btn-green"
-                onclick="toggleReleaseAll(true)"
               >
                 إظهار النتيجة للكل
               </button>
               <button
                 type="button"
+                id="hideAllBtn"
                 class="btn btn-outline"
-                onclick="toggleReleaseAll(false)"
               >
                 إخفاء النتيجة
               </button>
-              <button type="button" class="btn" onclick="loadDashboard()">
+              <button type="button" id="refreshBtn" class="btn">
                 تحديث
               </button>
             </div>
@@ -268,21 +272,21 @@
             <button
               type="button"
               class="tab-btn active"
-              onclick="switchTab('summary', this)"
+              data-tab="summary"
             >
               ملخص (رسوم بيانية)
             </button>
             <button
               type="button"
               class="tab-btn"
-              onclick="switchTab('question', this)"
+              data-tab="question"
             >
               السؤال
             </button>
             <button
               type="button"
               class="tab-btn"
-              onclick="switchTab('individual', this)"
+              data-tab="individual"
             >
               فردي (لكل طالب)
             </button>
@@ -308,7 +312,6 @@
             <select
               id="questionSelector"
               style="width: 100%; margin-top: 8px"
-              onchange="renderSingleQuestionStats()"
             ></select>
             <div id="singleQuestionStatsBox" style="margin-top: 16px"></div>
           </div>
@@ -324,7 +327,6 @@
                 <select
                   id="studentSelector"
                   style="width: 100%; margin-top: 6px"
-                  onchange="renderIndividualStudent()"
                 ></select>
               </div>
               <div id="individualReleaseBox"></div>
@@ -363,12 +365,82 @@
           .filter((v) => v.trim() !== "");
       }
 
-      function escapePdfHtml(text) {
-        return String(text ?? "")
-          .replace(/&/g, "&")
-          .replace(/</g, "<")
-          .replace(/>/g, ">")
-          .replace(/"/g, """);
+      function buildAdminUrl(endpoint) {
+        const sep = endpoint.includes("?") ? "&" : "?";
+        return `${endpoint}${sep}key=${encodeURIComponent(adminKey)}`;
+      }
+
+      function getAdminHeaders(includeJson = false) {
+        const headers = { "x-admin-key": adminKey };
+        if (includeJson) headers["Content-Type"] = "application/json";
+        return headers;
+      }
+
+      async function loadDashboard() {
+        const inputEl = document.getElementById("adminKeyInput");
+        const errorEl = document.getElementById("loginError");
+        const loginBtn = document.getElementById("loginBtn");
+
+        const typedKey = inputEl ? inputEl.value.trim() : "";
+        const candidateKey = (typedKey || adminKey || "").trim();
+
+        if (!candidateKey) {
+          errorEl.textContent = "يرجى إدخال مفتاح الأدمن أولاً.";
+          return;
+        }
+
+        errorEl.textContent = "";
+        if (loginBtn) {
+          loginBtn.disabled = true;
+          loginBtn.textContent = "جاري التحقق من المفتاح...";
+        }
+
+        try {
+          const url = `/api/admin/dashboard?key=${encodeURIComponent(candidateKey)}`;
+          const res = await fetch(url, {
+            method: "GET",
+            headers: { "x-admin-key": candidateKey },
+          });
+
+          const rawText = await res.text();
+          let data = {};
+          try {
+            data = JSON.parse(rawText);
+          } catch (_) {
+            throw new Error(`استجابة غير متوقعة من السيرفر (كود: ${res.status})`);
+          }
+
+          if (!res.ok) {
+            errorEl.textContent = data.error || `مفتاح الأدمن غير صحيح (كود: ${res.status})`;
+            return;
+          }
+
+          adminKey = candidateKey;
+          if (inputEl) inputEl.value = candidateKey;
+
+          dashboardData = {
+            sessions: Array.isArray(data.sessions) ? data.sessions : [],
+            questions: Array.isArray(data.questions) ? data.questions : [],
+            surveyQuestions: Array.isArray(data.surveyQuestions)
+              ? data.surveyQuestions
+              : [],
+          };
+
+          document.getElementById("loginCard").classList.add("hidden");
+          document.getElementById("dashboardContent").classList.remove("hidden");
+
+          renderHeaderStats();
+          renderSummaryCharts();
+          populateQuestionSelector();
+          populateStudentSelector();
+        } catch (err) {
+          errorEl.textContent = err.message || "تعذر الاتصال بالسيرفر.";
+        } finally {
+          if (loginBtn) {
+            loginBtn.disabled = false;
+            loginBtn.textContent = "دخول وعرض الردود";
+          }
+        }
       }
 
       function exportQuestionsToPdf() {
@@ -377,9 +449,7 @@
           !Array.isArray(dashboardData.questions) ||
           dashboardData.questions.length === 0
         ) {
-          alert(
-            "لا توجد أسئلة متاحة للتصدير حاليًا. تأكد من تحميل لوحة التحكم أولًا."
-          );
+          alert("لا توجد أسئلة متاحة للتصدير حاليًا.");
           return;
         }
 
@@ -389,45 +459,15 @@
           0
         );
 
-        const questionsHtml = questions
-          .map((q, idx) => {
-            const opts = Array.isArray(q.options) ? q.options : [];
-            const correctList = normalizeAnswers(q.correct_answers, opts);
-            const qPoints = Number(q.points) || 1;
-            const typeLabel =
-              q.question_type === "checkbox"
-                ? "اختيار متعدد"
-                : "اختيار من متعدد";
+        const printWin = window.open("", "_blank", "width=900,height=700");
+        if (!printWin) {
+          alert("المتصفح منع فتح نافذة التصدير. اسمح بالنوافذ المنبثقة (Pop-ups) لهذا الموقع.");
+          return;
+        }
 
-            const optionsHtml = opts
-              .map((opt, optIdx) => {
-                const optStr = String(opt);
-                const isCorrect = correctList.includes(optStr);
-                return `
-                  <div class="option ${isCorrect ? "correct-option" : ""}">
-                    <span class="opt-text">${optIdx + 1}. ${escapePdfHtml(optStr)}</span>
-                    <span class="opt-tag">${isCorrect ? "✔ الإجابة الصحيحة" : ""}</span>
-                  </div>
-                `;
-              })
-              .join("");
-
-            return `
-              <div class="q-box">
-                <div class="q-header">
-                  <div class="q-title">سؤال ${idx + 1}: ${escapePdfHtml(q.question_text)}</div>
-                  <div class="q-meta">${typeLabel} | ${qPoints} درجة</div>
-                </div>
-                <div class="options-list">
-                  ${optionsHtml}
-                </div>
-              </div>
-            `;
-          })
-          .join("");
-
-        const printHtml = `
-          <!doctype html>
+        const doc = printWin.document;
+        doc.open();
+        doc.write(`<!doctype html>
           <html lang="ar" dir="rtl">
           <head>
             <meta charset="UTF-8" />
@@ -439,13 +479,7 @@
                 -webkit-print-color-adjust: exact !important;
                 print-color-adjust: exact !important;
               }
-              body {
-                margin: 0;
-                padding: 24px;
-                background: #ffffff;
-                color: #0f172a;
-                line-height: 1.6;
-              }
+              body { margin: 0; padding: 24px; background: #ffffff; color: #0f172a; line-height: 1.6; }
               .report-header {
                 border-bottom: 3px solid #673ab7;
                 padding-bottom: 12px;
@@ -456,11 +490,7 @@
                 flex-wrap: wrap;
                 gap: 10px;
               }
-              .report-header h1 {
-                margin: 0;
-                font-size: 1.35rem;
-                color: #1e293b;
-              }
+              .report-header h1 { margin: 0; font-size: 1.35rem; color: #1e293b; }
               .summary-pill {
                 background: #f3e8ff;
                 color: #4c1d95;
@@ -484,10 +514,7 @@
                 gap: 12px;
                 margin-bottom: 10px;
               }
-              .q-title {
-                font-weight: 700;
-                font-size: 1rem;
-              }
+              .q-title { font-weight: 700; font-size: 1rem; }
               .q-meta {
                 background: #f1f5f9;
                 color: #334155;
@@ -514,16 +541,7 @@
                 color: #14532d !important;
                 font-weight: 700;
               }
-              .opt-tag {
-                color: #15803d;
-                font-weight: 700;
-                font-size: 0.85rem;
-              }
-              @media print {
-                body {
-                  padding: 10px;
-                }
-              }
+              .opt-tag { color: #15803d; font-weight: 700; font-size: 0.85rem; }
             </style>
           </head>
           <body>
@@ -531,90 +549,62 @@
               <h1>الأسئلة والاختيارات والإجابات الصحيحة</h1>
               <div class="summary-pill">عدد الأسئلة: ${questions.length} | إجمالي الدرجات: ${totalPoints}</div>
             </div>
-            ${questionsHtml}
-            <script>
-              window.onload = function () {
-                setTimeout(function () {
-                  window.print();
-                }, 250);
-              };
-            <\/script>
+            <div id="pdfRoot"></div>
           </body>
-          </html>
-        `;
+          </html>`);
+        doc.close();
 
-        const printWin = window.open("", "_blank", "width=900,height=700");
-        if (!printWin) {
-          alert(
-            "المتصفح منع فتح نافذة التصدير. اسمح بالنوافذ المنبثقة (Pop-ups) لهذا الموقع ثم أعد المحاولة."
-          );
-          return;
-        }
+        const root = doc.getElementById("pdfRoot");
+        questions.forEach((q, idx) => {
+          const opts = Array.isArray(q.options) ? q.options : [];
+          const correctList = normalizeAnswers(q.correct_answers, opts);
+          const qPoints = Number(q.points) || 1;
+          const typeLabel = q.question_type === "checkbox" ? "اختيار متعدد" : "اختيار من متعدد";
 
-        printWin.document.open();
-        printWin.document.write(printHtml);
-        printWin.document.close();
-      }
+          const qBox = doc.createElement("div");
+          qBox.className = "q-box";
 
-      function buildAdminUrl(endpoint) {
-        const sep = endpoint.includes("?") ? "&" : "?";
-        return `${endpoint}${sep}key=${encodeURIComponent(adminKey)}`;
-      }
+          const qHeader = doc.createElement("div");
+          qHeader.className = "q-header";
 
-      function getAdminHeaders(includeJson = false) {
-        const headers = { "x-admin-key": adminKey };
-        if (includeJson) headers["Content-Type"] = "application/json";
-        return headers;
-      }
+          const qTitle = doc.createElement("div");
+          qTitle.className = "q-title";
+          qTitle.textContent = `سؤال ${idx + 1}: ${q.question_text}`;
 
-      async function loadDashboard() {
-        const inputEl = document.getElementById("adminKeyInput");
-        const errorEl = document.getElementById("loginError");
-        const typedKey = inputEl ? inputEl.value.trim() : "";
-        const candidateKey = (typedKey || adminKey || "").trim();
+          const qMeta = doc.createElement("div");
+          qMeta.className = "q-meta";
+          qMeta.textContent = `${typeLabel} | ${qPoints} درجة`;
 
-        if (!candidateKey) {
-          errorEl.textContent = "يرجى إدخال مفتاح الأدمن أولاً.";
-          return;
-        }
+          qHeader.appendChild(qTitle);
+          qHeader.appendChild(qMeta);
+          qBox.appendChild(qHeader);
 
-        try {
-          const url = `/api/admin/dashboard?key=${encodeURIComponent(candidateKey)}`;
-          const res = await fetch(url, {
-            method: "GET",
-            headers: { "x-admin-key": candidateKey },
+          opts.forEach((opt, optIdx) => {
+            const optStr = String(opt);
+            const isCorrect = correctList.includes(optStr);
+
+            const optDiv = doc.createElement("div");
+            optDiv.className = isCorrect ? "option correct-option" : "option";
+
+            const textSpan = doc.createElement("span");
+            textSpan.textContent = `${optIdx + 1}. ${optStr}`;
+
+            const tagSpan = doc.createElement("span");
+            tagSpan.className = "opt-tag";
+            tagSpan.textContent = isCorrect ? "✔ الإجابة الصحيحة" : "";
+
+            optDiv.appendChild(textSpan);
+            optDiv.appendChild(tagSpan);
+            qBox.appendChild(optDiv);
           });
-          const data = await res.json();
 
-          if (!res.ok) {
-            errorEl.textContent = data.error || "مفتاح الأدمن غير صحيح.";
-            return;
-          }
+          root.appendChild(qBox);
+        });
 
-          adminKey = candidateKey;
-          if (inputEl) inputEl.value = candidateKey;
-
-          dashboardData = {
-            sessions: Array.isArray(data.sessions) ? data.sessions : [],
-            questions: Array.isArray(data.questions) ? data.questions : [],
-            surveyQuestions: Array.isArray(data.surveyQuestions)
-              ? data.surveyQuestions
-              : [],
-          };
-
-          errorEl.textContent = "";
-          document.getElementById("loginCard").classList.add("hidden");
-          document
-            .getElementById("dashboardContent")
-            .classList.remove("hidden");
-
-          renderHeaderStats();
-          renderSummaryCharts();
-          populateQuestionSelector();
-          populateStudentSelector();
-        } catch (e) {
-          errorEl.textContent = "تعذر الاتصال بالسيرفر.";
-        }
+        setTimeout(() => {
+          printWin.focus();
+          printWin.print();
+        }, 300);
       }
 
       async function regradeAllStudents() {
@@ -679,6 +669,7 @@
         quizBox.innerHTML = "";
 
         const sessions = dashboardData.sessions;
+        const canChart = typeof Chart !== "undefined";
 
         dashboardData.surveyQuestions.forEach((sq, idx) => {
           const wrap = document.createElement("div");
@@ -717,21 +708,25 @@
           `;
           surveyBox.appendChild(wrap);
 
-          const ctx = document.getElementById(canvasId).getContext("2d");
-          activeCharts.push(
-            new Chart(ctx, {
-              type: "pie",
-              data: {
-                labels,
-                datasets: [{ data: counts, backgroundColor: PIE_COLORS }],
-              },
-              options: {
-                plugins: {
-                  legend: { position: "left", labels: { font: { size: 13 } } },
-                },
-              },
-            }),
-          );
+          if (canChart) {
+            try {
+              const ctx = document.getElementById(canvasId).getContext("2d");
+              activeCharts.push(
+                new Chart(ctx, {
+                  type: "pie",
+                  data: {
+                    labels,
+                    datasets: [{ data: counts, backgroundColor: PIE_COLORS }],
+                  },
+                  options: {
+                    plugins: {
+                      legend: { position: "left", labels: { font: { size: 13 } } },
+                    },
+                  },
+                }),
+              );
+            } catch (_) {}
+          }
         });
 
         dashboardData.questions.forEach((q, idx) => {
@@ -743,240 +738,3 @@
             (o, i) => `خيار ${i + 1}: ${String(o).slice(0, 45)}...`,
           );
           const counts = opts.map(
-            (opt) =>
-              sessions.filter((s) =>
-                normalizeAnswers(s.quiz_answers?.[q.id], opts).includes(
-                  String(opt),
-                ),
-              ).length,
-          );
-          const bgColors = opts.map((opt) =>
-            correctList.includes(String(opt)) ? "#16a34a" : "#94a3b8",
-          );
-
-          const canvasId = `quiz_chart_${q.id}`;
-          wrap.innerHTML = `
-            <h4>سؤال ${idx + 1}: ${q.question_text} <span class="points-badge">${q.points || 1} درجة</span></h4>
-            <div style="max-width:650px; margin:auto;"><canvas id="${canvasId}"></canvas></div>
-          `;
-          quizBox.appendChild(wrap);
-
-          const ctx = document.getElementById(canvasId).getContext("2d");
-          activeCharts.push(
-            new Chart(ctx, {
-              type: "bar",
-              data: {
-                labels,
-                datasets: [
-                  {
-                    label: "عدد الطلاب",
-                    data: counts,
-                    backgroundColor: bgColors,
-                  },
-                ],
-              },
-              options: {
-                indexAxis: "y",
-                plugins: { legend: { display: false } },
-                scales: { x: { beginAtZero: true, ticks: { stepSize: 1 } } },
-              },
-            }),
-          );
-        });
-      }
-
-      function populateQuestionSelector() {
-        const sel = document.getElementById("questionSelector");
-        if (dashboardData.questions.length === 0) {
-          sel.innerHTML = "<option>لا توجد أسئلة</option>";
-          document.getElementById("singleQuestionStatsBox").innerHTML = "";
-          return;
-        }
-        sel.innerHTML = dashboardData.questions
-          .map(
-            (q, i) =>
-              `<option value="${q.id}">سؤال ${i + 1} (${q.points || 1} درجة): ${q.question_text}</option>`,
-          )
-          .join("");
-        renderSingleQuestionStats();
-      }
-
-      function renderSingleQuestionStats() {
-        const qId = Number(document.getElementById("questionSelector").value);
-        const q = dashboardData.questions.find((item) => item.id === qId);
-        if (!q) return;
-
-        const sessions = dashboardData.sessions;
-        const opts = Array.isArray(q.options) ? q.options : [];
-        const correctList = normalizeAnswers(q.correct_answers, opts);
-        let html = `<h4>${q.question_text} <span class="points-badge">${q.points || 1} درجة</span></h4>`;
-
-        opts.forEach((opt) => {
-          const optStr = String(opt);
-          const count = sessions.filter((s) =>
-            normalizeAnswers(s.quiz_answers?.[q.id], opts).includes(optStr),
-          ).length;
-          const isCorrect = correctList.includes(optStr);
-          html += `
-            <div class="opt-box ${isCorrect ? "opt-correct" : ""}">
-              <span>${isCorrect ? "✔ " : ""}${optStr}</span>
-              <strong>${count} طالب</strong>
-            </div>
-          `;
-        });
-        document.getElementById("singleQuestionStatsBox").innerHTML = html;
-      }
-
-      function populateStudentSelector() {
-        const sel = document.getElementById("studentSelector");
-        if (dashboardData.sessions.length === 0) {
-          sel.innerHTML = "<option>لا يوجد طلاب بعد</option>";
-          document.getElementById("individualStudentCard").innerHTML = "";
-          document.getElementById("individualReleaseBox").innerHTML = "";
-          return;
-        }
-        sel.innerHTML = dashboardData.sessions
-          .map(
-            (s) =>
-              `<option value="${s.id}">${s.student_name} (${s.student_email}) - ${s.score}/${s.total_questions}</option>`,
-          )
-          .join("");
-        renderIndividualStudent();
-      }
-
-      function renderIndividualStudent() {
-        const sId = Number(document.getElementById("studentSelector").value);
-        const st = dashboardData.sessions.find((item) => item.id === sId);
-        if (!st) return;
-
-        const releaseBox = document.getElementById("individualReleaseBox");
-        releaseBox.innerHTML = st.result_released
-          ? `<button type="button" class="btn btn-red" onclick="toggleReleaseSingle(${st.id}, false)">إخفاء النتيجة عن هذا الطالب</button>`
-          : `<button type="button" class="btn btn-green" onclick="toggleReleaseSingle(${st.id}, true)">إظهار النتيجة لهذا الطالب</button>`;
-
-        const statusMap = {
-          completed: ["مكتمل", "st-completed"],
-          cheated: ["محاولة غش", "st-cheated"],
-          timeout: ["انتهى الوقت", "st-timeout"],
-          in_progress: ["قيد الحل", "st-in_progress"],
-        };
-        const [stLabel, stClass] = statusMap[st.session_status] || [
-          st.session_status,
-          "",
-        ];
-
-        let html = `
-          <div style="background:#f8fafc; padding:14px; border-radius:8px; margin-bottom:16px; border:1px solid #e2e8f0;">
-            <p style="margin:4px 0;"><strong>الاسم:</strong> ${st.student_name} | <strong>البريد:</strong> ${st.student_email} | <strong>كلمة المرور:</strong> ${st.student_password}</p>
-            <p style="margin:4px 0;"><strong>الدرجة النهائية:</strong> ${st.score} من ${st.total_questions} | <strong>الحالة:</strong> <span class="status-pill ${stClass}">${stLabel}</span> (${st.status_reason || ""})</p>
-            <p style="margin:4px 0;"><strong>حالة عرض النتيجة للطالب:</strong> ${st.result_released ? "✅ ظاهرة للطالب" : "🔒 مخفية عن الطالب"}</p>
-          </div>
-        `;
-
-        html += `<h3>إجابات الطالب في الامتحان</h3>`;
-        dashboardData.questions.forEach((q, idx) => {
-          const opts = Array.isArray(q.options) ? q.options : [];
-          const userList = normalizeAnswers(st.quiz_answers?.[q.id], opts);
-          const correctList = normalizeAnswers(q.correct_answers, opts);
-          const qPoints = Number(q.points) || 1;
-
-          const sortedUser = [...new Set(userList)].sort();
-          const sortedCorrect = [...new Set(correctList)].sort();
-          const isQuestionCorrect =
-            sortedUser.length === sortedCorrect.length &&
-            sortedUser.every((v, i) => v === sortedCorrect[i]);
-
-          const earnedPoints = isQuestionCorrect ? qPoints : 0;
-
-          html += `<div class="q-review ${isQuestionCorrect ? "correct-card" : "wrong-card"}">`;
-          html += `<div style="font-weight:700; margin-bottom:8px;">${idx + 1}. ${q.question_text} <span class="points-badge">${earnedPoints} / ${qPoints} درجة</span> — <span>${isQuestionCorrect ? "✅ إجابة صحيحة" : "❌ إجابة خاطئة"}</span></div>`;
-
-          opts.forEach((opt) => {
-            const optStr = String(opt);
-            const picked = userList.includes(optStr);
-            const isRight = correctList.includes(optStr);
-            let cls = "";
-            let tag = "";
-
-            if (isRight) {
-              cls = "opt-correct";
-              tag = picked ? "✔ إجابة الطالب (صحيحة)" : "✔ الإجابة الصحيحة";
-            } else if (picked && !isRight) {
-              cls = "opt-wrong";
-              tag = "✖ اختيار الطالب (خطأ)";
-            }
-
-            html += `<div class="opt-box ${cls}"><span>${optStr}</span><span>${tag}</span></div>`;
-          });
-          html += `</div>`;
-        });
-
-        html += `<h3 style="margin-top:24px;">إجابات الطالب في الاستبيان (${st.student_name})</h3>`;
-        if (
-          !dashboardData.surveyQuestions ||
-          dashboardData.surveyQuestions.length === 0
-        ) {
-          html += `<p style="color:#64748b;">لا توجد بنود استبيان.</p>`;
-        } else {
-          dashboardData.surveyQuestions.forEach((sq, sIdx) => {
-            const ansVal = st.survey_answers?.[sq.id];
-            const displayAns =
-              ansVal !== undefined &&
-              ansVal !== null &&
-              String(ansVal).trim() !== ""
-                ? ansVal
-                : "<span style='color:#94a3b8;'>لم يجب</span>";
-
-            html += `
-              <div class="q-review" style="background:#faf5ff; border-right:5px solid var(--purple);">
-                <div style="font-weight:700; margin-bottom:6px;">${sIdx + 1}. ${sq.question_text}</div>
-                <div style="color:#1e293b;"><strong>إجابة الطالب:</strong> ${displayAns}</div>
-              </div>
-            `;
-          });
-        }
-
-        document.getElementById("individualStudentCard").innerHTML = html;
-      }
-
-      async function toggleReleaseSingle(studentId, released) {
-        try {
-          const res = await fetch(buildAdminUrl("/api/admin/release-results"), {
-            method: "POST",
-            headers: getAdminHeaders(true),
-            body: JSON.stringify({ studentId, released }),
-          });
-          const data = await res.json();
-          if (!res.ok) {
-            alert(data.error || "تعذر تحديث حالة النتيجة.");
-            return;
-          }
-          await loadDashboard();
-          document.getElementById("studentSelector").value = studentId;
-          renderIndividualStudent();
-        } catch (e) {
-          alert("حدث خطأ أثناء الاتصال بالسيرفر.");
-        }
-      }
-
-      async function toggleReleaseAll(released) {
-        try {
-          const res = await fetch(buildAdminUrl("/api/admin/release-results"), {
-            method: "POST",
-            headers: getAdminHeaders(true),
-            body: JSON.stringify({ releaseAll: true, released }),
-          });
-          const data = await res.json();
-          if (!res.ok) {
-            alert(data.error || "تعذر تحديث النتائج للجميع.");
-            return;
-          }
-          alert(data.message || "تم التحديث");
-          await loadDashboard();
-        } catch (e) {
-          alert("حدث خطأ أثناء الاتصال بالسيرفر.");
-        }
-      }
-    </script>
-  </body>
-</html>
