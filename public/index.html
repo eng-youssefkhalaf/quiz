@@ -34,8 +34,8 @@
     .alert { background: var(--danger-bg); border: 1px solid #fecaca; color: #991b1b; padding: 14px 16px; border-radius: 8px; margin-bottom: 16px; }
     .inline-notice { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; font-weight: 600; display: none; }
     label.field-label { display: block; font-weight: 700; margin-bottom: 6px; }
-    input[type="text"], input[type="email"], input[type="password"], textarea {
-      width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 1rem; margin-bottom: 14px;
+    input[type="text"], input[type="email"], input[type="password"], select, textarea {
+      width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 1rem; margin-bottom: 14px; background: #fff;
     }
     .btn { background: var(--primary); color: #fff; border: none; padding: 12px 24px; border-radius: 8px; font-size: 1rem; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-block; }
     .btn:disabled { opacity: 0.6; cursor: not-allowed; }
@@ -55,7 +55,7 @@
 <body>
 
   <div class="topbar">
-    <h1>اختبار وتقييم السكشن - الحقيبة التدريبية التكنولوجية الأولى</h1>
+    <h1 id="topbarTitle">اختبار وتقييم السكشن - الحقيبة التدريبية التكنولوجية الأولى</h1>
     <div id="timerDisplay" class="timer-box hidden">20:00</div>
   </div>
 
@@ -66,12 +66,20 @@
       <div class="alert">
         <strong>تنبيه هام قبل البدء:</strong>
         <ul style="margin: 6px 0 0; padding-right: 20px;">
-          <li>مدة الاختبار <strong>60 دقيقة</strong>، وتظهر الأسئلة واختياراتها بترتيب عشوائي لكل طالب.</li>
-          <li>المراقبة مستمرة طوال <strong>صفحة الأسئلة وصفحة الاستبيان</strong> معا، وأي خروج أو فتح تبويب آخر يغلق الامتحان فورا.</li>
-          <li>احفظ <strong>البريد الإلكتروني وكلمة المرور</strong> التي ستسجل بهما الآن؛ لأنك ستستخدمهما لاحقا لمراجعة إجاباتك ودرجتك بعد اعتماد النتيجة.</li>
+          <li>اختر الكويز المطلوب وأدخل <strong>كلمة السر الخاصة بالكويز</strong> المعلنة من المدرس، وسيتم ضبط مدة العداد تلقائيًا حسب الكويز.</li>
+          <li>تظهر الأسئلة واختياراتها بترتيب عشوائي لكل طالب، والمراقبة مستمرة طوال <strong>صفحة الأسئلة وصفحة الاستبيان</strong> معًا.</li>
+          <li>احفظ <strong>البريد الإلكتروني وكلمة المرور الشخصية</strong> التي ستسجل بهما الآن؛ لأنك ستستخدمهما لاحقًا لمراجعة درجتك وإجاباتك بعد اعتماد النتيجة.</li>
         </ul>
       </div>
       <div id="startNotice" class="inline-notice"></div>
+
+      <label class="field-label" for="quizSelect">اختر الكويز *</label>
+      <select id="quizSelect">
+        <option value="">جاري تحميل قائمة الكويزات...</option>
+      </select>
+
+      <label class="field-label" for="quizPassword">كلمة السر الخاصة بالكويز *</label>
+      <input type="password" id="quizPassword" placeholder="أدخل كلمة سر الكويز المختار" required />
 
       <label class="field-label" for="studentName">الاسم الكامل للطالب / الطالبة *</label>
       <input type="text" id="studentName" placeholder="اكتب اسمك الرباعي هنا" required />
@@ -79,7 +87,7 @@
       <label class="field-label" for="studentEmail">البريد الإلكتروني *</label>
       <input type="email" id="studentEmail" placeholder="example@gmail.com" required />
 
-      <label class="field-label" for="studentPassword">كلمة المرور الخاصة بك (4 أحرف أو أرقام على الأقل) *</label>
+      <label class="field-label" for="studentPassword">كلمة المرور الشخصية لمراجعة النتيجة (4 أحرف أو أرقام على الأقل) *</label>
       <input type="password" id="studentPassword" placeholder="اختر كلمة مرور وتذكرها لمراجعة نتيجتك" required />
 
       <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center;">
@@ -90,7 +98,7 @@
 
     <form id="examForm" class="hidden" onsubmit="return false;">
       <div id="page1" class="card">
-        <span class="section-badge">المرحلة 1 من 2: الاختبار التقييمي (إجباري)</span>
+        <span class="section-badge" id="activeQuizBadge">المرحلة 1 من 2: الاختبار التقييمي (إجباري)</span>
         <div id="page1Notice" class="inline-notice"></div>
         <div id="questionsContainer"></div>
         <div style="margin-top: 20px; text-align: left;">
@@ -101,13 +109,13 @@
       <div id="page2" class="card hidden">
         <span class="section-badge">المرحلة 2 من 2: استبيان تقييم السكشن وطريقة الشرح (إجباري)</span>
         <p style="color: var(--muted); font-weight: 600;">
-          يجب الإجابة على جميع بنود الاستبيان لإتمام التسليم، ويظل منع الخروج من الصفحة مفعلا حتى الإرسال.
+          يجب الإجابة على جميع بنود الاستبيان لإتمام التسليم، ويظل منع الخروج من الصفحة مفعلاً حتى الإرسال.
         </p>
         <div id="page2Notice" class="inline-notice"></div>
         <div id="surveyContainer"></div>
         <div style="display: flex; justify-content: space-between; margin-top: 20px;">
           <button type="button" id="backToPage1Btn" class="btn" style="background:#64748b;">→ مراجعة الأسئلة</button>
-          <button type="button" id="submitBtn" class="btn btn-success">إرسال الاختبار والاستبيان نهائيا</button>
+          <button type="button" id="submitBtn" class="btn btn-success">إرسال الاختبار والاستبيان نهائيًا</button>
         </div>
       </div>
     </form>
@@ -124,11 +132,11 @@
 
   <script>
     const API_BASE_URL = window.location.origin;
-    const EXAM_DURATION_SECONDS = 60 * 60;
 
-    let remainingSeconds = EXAM_DURATION_SECONDS;
+    let remainingSeconds = 20 * 60;
     let timerInterval = null;
     let sessionId = null;
+    let selectedQuizTitle = "";
     let studentName = "";
     let studentEmail = "";
     let loadedQuestions = [];
@@ -149,6 +157,30 @@
       const el = document.getElementById(id);
       el.style.display = "none";
       el.textContent = "";
+    }
+
+    async function loadAvailableQuizzes() {
+      const selectEl = document.getElementById("quizSelect");
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/quizzes`);
+        const data = await res.json();
+        const quizzes = Array.isArray(data.quizzes) ? data.quizzes : [];
+
+        if (!res.ok || quizzes.length === 0) {
+          selectEl.innerHTML = `<option value="">لا توجد كويزات متاحة حاليًا</option>`;
+          return;
+        }
+
+        selectEl.innerHTML = `<option value="">-- اختر الكويز --</option>` + quizzes.map(q =>
+          `<option value="${q.id}">${q.title} (${q.duration_minutes} دقيقة)</option>`
+        ).join("");
+
+        if (quizzes.length === 1) {
+          selectEl.value = String(quizzes[0].id);
+        }
+      } catch (_) {
+        selectEl.innerHTML = `<option value="">تعذر تحميل قائمة الكويزات</option>`;
+      }
     }
 
     function renderQuizQuestions(questions) {
@@ -285,24 +317,36 @@
 
     async function startExam() {
       hideNotice("startNotice");
+      const quizId = Number(document.getElementById("quizSelect").value);
+      const quizPassword = document.getElementById("quizPassword").value.trim();
       studentName = document.getElementById("studentName").value.trim();
       studentEmail = document.getElementById("studentEmail").value.trim().toLowerCase();
       const studentPassword = document.getElementById("studentPassword").value.trim();
 
+      if (!quizId) {
+        showNotice("startNotice", "يرجى اختيار الكويز أولاً.");
+        return;
+      }
+
+      if (!quizPassword) {
+        showNotice("startNotice", "يرجى إدخال كلمة السر الخاصة بالكويز.");
+        return;
+      }
+
       if (!studentName || !studentEmail || !studentEmail.includes("@") || studentPassword.length < 4) {
-        showNotice("startNotice", "يرجى إدخال الاسم الكامل، البريد الإلكتروني، وكلمة مرور لا تقل عن 4 أحرف/أرقام.");
+        showNotice("startNotice", "يرجى إدخال الاسم الكامل، البريد الإلكتروني، وكلمة مرور شخصية لا تقل عن 4 أحرف/أرقام.");
         return;
       }
 
       const startBtn = document.getElementById("startBtn");
       startBtn.disabled = true;
-      startBtn.textContent = "جاري تحميل الأسئلة والاستبيان...";
+      startBtn.textContent = "جاري التحقق وتحميل الأسئلة...";
 
       try {
         const response = await fetch(`${API_BASE_URL}/api/start-exam`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ studentName, studentEmail, studentPassword })
+          body: JSON.stringify({ quizId, quizPassword, studentName, studentEmail, studentPassword })
         });
         const data = await response.json();
 
@@ -314,6 +358,14 @@
         }
 
         sessionId = data.sessionId;
+        selectedQuizTitle = data.quizTitle || "الاختبار";
+        const mins = Number(data.durationMinutes) || 20;
+        remainingSeconds = mins * 60;
+
+        document.getElementById("topbarTitle").textContent = selectedQuizTitle;
+        document.getElementById("activeQuizBadge").textContent =
+          `المرحلة 1 من 2: ${selectedQuizTitle} (إجباري)`;
+
         loadedQuestions = data.questions || [];
         loadedSurveyQuestions = data.surveyQuestions || [];
 
@@ -348,7 +400,7 @@
         updateTimerUI();
         if (remainingSeconds <= 0) {
           clearInterval(timerInterval);
-          finalizeAndSendToServer("timeout", "انتهى وقت الامتحان وتم إغلاقه تلقائيا");
+          finalizeAndSendToServer("timeout", "انتهى وقت الامتحان وتم إغلاقه تلقائيًا");
         }
       }, 1000);
     }
@@ -436,13 +488,13 @@
     function handleManualSubmit() {
       hideNotice("page2Notice");
       if (!quizCompleted || findUnansweredQuizQuestion() !== -1) {
-        showNotice("page2Notice", "يجب حل جميع أسئلة الكويز أولا.");
+        showNotice("page2Notice", "يجب حل جميع أسئلة الكويز أولاً.");
         return;
       }
 
       const missingSurvey = findUnansweredSurveyQuestion();
       if (missingSurvey) {
-        showNotice("page2Notice", `الاستبيان إجباري مثل الكويز تماما؛ يرجى الإجابة على البند: "${missingSurvey}"`);
+        showNotice("page2Notice", `الاستبيان إجباري مثل الكويز تمامًا؛ يرجى الإجابة على البند: "${missingSurvey}"`);
         return;
       }
 
@@ -451,7 +503,7 @@
 
     function triggerCheatingClose(detailMessage) {
       if (!sessionActive || examFinished || isInternalTransition) return;
-      const reason = `لقد حاولت الغش وخرجت من صفحة الامتحان (${detailMessage})، وتم إغلاق الامتحان فورا.`;
+      const reason = `لقد حاولت الغش وخرجت من صفحة الامتحان (${detailMessage})، وتم إغلاق الامتحان فورًا.`;
       finalizeAndSendToServer("cheated", reason);
     }
 
@@ -507,7 +559,7 @@
       }
 
       document.getElementById("studentMeta").innerHTML =
-        `<strong>الاسم:</strong> ${studentName}<br><strong>البريد الإلكتروني:</strong> ${studentEmail}`;
+        `<strong>الكويز:</strong> ${selectedQuizTitle}<br><strong>الاسم:</strong> ${studentName}<br><strong>البريد الإلكتروني:</strong> ${studentEmail}`;
     }
 
     document.getElementById("startBtn").addEventListener("click", startExam);
@@ -544,6 +596,8 @@
         triggerCheatingClose("استخدام اختصار لوحة مفاتيح غير مسموح به");
       }
     });
+
+    loadAvailableQuizzes();
   </script>
 </body>
 </html>
