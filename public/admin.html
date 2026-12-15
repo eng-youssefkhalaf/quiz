@@ -14,6 +14,7 @@
         --red: #dc2626;
         --red-bg: #fee2e2;
         --orange: #d97706;
+        --teal: #0f766e;
         --bg: #f0ebf8;
         --card: #ffffff;
         --text: #1e293b;
@@ -105,6 +106,9 @@
       }
       .btn-orange {
         background: var(--orange);
+      }
+      .btn-teal {
+        background: var(--teal);
       }
       .btn-outline {
         background: #fff;
@@ -224,6 +228,14 @@
               ></p>
             </div>
             <div style="display: flex; gap: 8px; flex-wrap: wrap">
+              <button
+                type="button"
+                class="btn btn-teal"
+                onclick="exportQuestionsToPdf()"
+                title="تصدير الأسئلة مع تظليل الإجابات الصحيحة بالأخضر إلى PDF"
+              >
+                📄 تصدير الأسئلة PDF
+              </button>
               <button
                 type="button"
                 class="btn btn-orange"
@@ -349,6 +361,199 @@
             return val !== undefined && val !== null ? String(val) : "";
           })
           .filter((v) => v.trim() !== "");
+      }
+
+      function escapePdfHtml(text) {
+        return String(text ?? "")
+          .replace(/&/g, "&")
+          .replace(/</g, "<")
+          .replace(/>/g, ">")
+          .replace(/"/g, """);
+      }
+
+      function exportQuestionsToPdf() {
+        if (
+          !dashboardData ||
+          !Array.isArray(dashboardData.questions) ||
+          dashboardData.questions.length === 0
+        ) {
+          alert(
+            "لا توجد أسئلة متاحة للتصدير حاليًا. تأكد من تحميل لوحة التحكم أولًا."
+          );
+          return;
+        }
+
+        const questions = dashboardData.questions;
+        const totalPoints = questions.reduce(
+          (sum, q) => sum + (Number(q.points) || 1),
+          0
+        );
+
+        const questionsHtml = questions
+          .map((q, idx) => {
+            const opts = Array.isArray(q.options) ? q.options : [];
+            const correctList = normalizeAnswers(q.correct_answers, opts);
+            const qPoints = Number(q.points) || 1;
+            const typeLabel =
+              q.question_type === "checkbox"
+                ? "اختيار متعدد"
+                : "اختيار من متعدد";
+
+            const optionsHtml = opts
+              .map((opt, optIdx) => {
+                const optStr = String(opt);
+                const isCorrect = correctList.includes(optStr);
+                return `
+                  <div class="option ${isCorrect ? "correct-option" : ""}">
+                    <span class="opt-text">${optIdx + 1}. ${escapePdfHtml(optStr)}</span>
+                    <span class="opt-tag">${isCorrect ? "✔ الإجابة الصحيحة" : ""}</span>
+                  </div>
+                `;
+              })
+              .join("");
+
+            return `
+              <div class="q-box">
+                <div class="q-header">
+                  <div class="q-title">سؤال ${idx + 1}: ${escapePdfHtml(q.question_text)}</div>
+                  <div class="q-meta">${typeLabel} | ${qPoints} درجة</div>
+                </div>
+                <div class="options-list">
+                  ${optionsHtml}
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+
+        const printHtml = `
+          <!doctype html>
+          <html lang="ar" dir="rtl">
+          <head>
+            <meta charset="UTF-8" />
+            <title>بنك الأسئلة والإجابات الصحيحة</title>
+            <style>
+              * {
+                box-sizing: border-box;
+                font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+              }
+              body {
+                margin: 0;
+                padding: 24px;
+                background: #ffffff;
+                color: #0f172a;
+                line-height: 1.6;
+              }
+              .report-header {
+                border-bottom: 3px solid #673ab7;
+                padding-bottom: 12px;
+                margin-bottom: 20px;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: 10px;
+              }
+              .report-header h1 {
+                margin: 0;
+                font-size: 1.35rem;
+                color: #1e293b;
+              }
+              .summary-pill {
+                background: #f3e8ff;
+                color: #4c1d95;
+                padding: 6px 12px;
+                border-radius: 8px;
+                font-weight: 700;
+                font-size: 0.9rem;
+              }
+              .q-box {
+                border: 1px solid #cbd5e1;
+                border-radius: 8px;
+                padding: 14px 16px;
+                margin-bottom: 14px;
+                page-break-inside: avoid;
+                break-inside: avoid;
+              }
+              .q-header {
+                display: flex;
+                justify-content: space-between;
+                align-items: flex-start;
+                gap: 12px;
+                margin-bottom: 10px;
+              }
+              .q-title {
+                font-weight: 700;
+                font-size: 1rem;
+              }
+              .q-meta {
+                background: #f1f5f9;
+                color: #334155;
+                padding: 3px 10px;
+                border-radius: 999px;
+                font-size: 0.8rem;
+                font-weight: 700;
+                white-space: nowrap;
+              }
+              .option {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                padding: 8px 12px;
+                margin: 6px 0;
+                border-radius: 6px;
+                border: 1px solid #e2e8f0;
+                background: #f8fafc;
+                font-size: 0.95rem;
+              }
+              .option.correct-option {
+                background: #dcfce7 !important;
+                border-color: #16a34a !important;
+                color: #14532d !important;
+                font-weight: 700;
+              }
+              .opt-tag {
+                color: #15803d;
+                font-weight: 700;
+                font-size: 0.85rem;
+              }
+              @media print {
+                body {
+                  padding: 10px;
+                }
+              }
+            </style>
+          </head>
+          <body>
+            <div class="report-header">
+              <h1>الأسئلة والاختيارات والإجابات الصحيحة</h1>
+              <div class="summary-pill">عدد الأسئلة: ${questions.length} | إجمالي الدرجات: ${totalPoints}</div>
+            </div>
+            ${questionsHtml}
+            <script>
+              window.onload = function () {
+                setTimeout(function () {
+                  window.print();
+                }, 250);
+              };
+            <\/script>
+          </body>
+          </html>
+        `;
+
+        const printWin = window.open("", "_blank", "width=900,height=700");
+        if (!printWin) {
+          alert(
+            "المتصفح منع فتح نافذة التصدير. اسمح بالنوافذ المنبثقة (Pop-ups) لهذا الموقع ثم أعد المحاولة."
+          );
+          return;
+        }
+
+        printWin.document.open();
+        printWin.document.write(printHtml);
+        printWin.document.close();
       }
 
       function buildAdminUrl(endpoint) {
@@ -540,7 +745,9 @@
           const counts = opts.map(
             (opt) =>
               sessions.filter((s) =>
-                normalizeAnswers(s.quiz_answers?.[q.id], opts).includes(String(opt)),
+                normalizeAnswers(s.quiz_answers?.[q.id], opts).includes(
+                  String(opt),
+                ),
               ).length,
           );
           const bgColors = opts.map((opt) =>
@@ -705,13 +912,18 @@
         });
 
         html += `<h3 style="margin-top:24px;">إجابات الطالب في الاستبيان (${st.student_name})</h3>`;
-        if (!dashboardData.surveyQuestions || dashboardData.surveyQuestions.length === 0) {
+        if (
+          !dashboardData.surveyQuestions ||
+          dashboardData.surveyQuestions.length === 0
+        ) {
           html += `<p style="color:#64748b;">لا توجد بنود استبيان.</p>`;
         } else {
           dashboardData.surveyQuestions.forEach((sq, sIdx) => {
             const ansVal = st.survey_answers?.[sq.id];
             const displayAns =
-              ansVal !== undefined && ansVal !== null && String(ansVal).trim() !== ""
+              ansVal !== undefined &&
+              ansVal !== null &&
+              String(ansVal).trim() !== ""
                 ? ansVal
                 : "<span style='color:#94a3b8;'>لم يجب</span>";
 
