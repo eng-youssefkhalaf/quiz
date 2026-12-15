@@ -3,6 +3,7 @@ const path = require('path');
 const express = require('express');
 const cors = require('cors');
 const { Pool } = require('pg');
+const pdfParse = require('pdf-parse');
 
 const app = express();
 app.use(cors());
@@ -70,6 +71,138 @@ function calculateStudentGrade(quizAnswers, questions) {
   });
 
   return { score, totalPoints: maxPossibleScore };
+}
+
+// دالة استخراج الأسئلة والاختيارات والإجابات الصحيحة من نص PDF
+function parseQuestionsFromPdfText(rawText, defaultPoints = 1) {
+  const lines = String(rawText || '')
+    .split(/\r?\n/)
+    .map((l) => l.replace(/\s+/g, ' ').trim())
+    .filter((l) => l.length > 0);
+
+  const questions = [];
+  let currentQ = null;
+
+  const questionStartRegex = /^(?:سؤال\s*\d+\s*[:\-–.]?|q\s*\d+\s*[:\-–.]?|\d+\s*[\)\-\.])\s*(.+)/i;
+  const optionLineRegex = /^(?:[1-6]\s*[\.\-\)]|[أ-وa-fA-F]\s*[\.\-\)])\s*(.+)/;
+  const answerLineRegex = /^(?:الإجابة\s*الصحيحة|الاجابة\s*الصحيحة|الجواب\s*الصحيح|الإجابة|الاجابة|answer)\s*[:\-–]?\s*(.+)/i;
+  const sectionHeaderRegex = /^(?:أولاً|ثانيًا|ثانيا|ثالثًا|ثالثا|رابعًا|رابعا|خامسًا|خامسا|سادسًا|سادسا)\s*[:：]/;
+
+  function finalizeQuestion() {
+    if (!currentQ) return;
+    if (currentQ.questionText && currentQ.options.length >= 2) {
+      let matchedAnswers = [];
+      if (currentQ.rawAnswer) {
+        const cleanAns = currentQ.rawAnswer.replace(/^[1-6]\s*[\.\-\)]\s*/, '').trim();
+        const exactMatch = currentQ.options.find(
+          (opt) =>
+            opt.trim() === cleanAns ||
+            opt.trim().includes(cleanAns) ||
+            cleanAns.includes(opt.trim())
+        );
+
+        if (exactMatch) {
+          matchedAnswers = [exactMatch];
+        } else {
+          matchedAnswers = cleanAns
+            .split(/[،,]/)
+            .map((s) => s.replace(/^[1-6]\s*[\.\-\)]\s*/, '').trim())
+            .filter(Boolean);
+        }
+      }
+
+      questions.push({
+        questionType: matchedAnswers.length > 1 ? 'checkbox' : 'mcq',
+        points: Number(defaultPoints) || 1,
+        questionText: currentQ.questionText.trim(),
+        options: currentQ.options,
+        correctAnswers: matchedAnswers
+      });
+    }
+    currentQ = null;
+  }
+
+  for (const line of lines) {
+    if (sectionHeaderRegex.test(line)) {
+      continue;
+    }
+
+    const ansMatch = line.match(answerLineRegex);
+    if (ansMatch) {
+      if (currentQ) {
+        currentQ.rawAnswer = ansMatch[1].trim();
+      }
+      continue;
+    }
+
+    const qMatch = line.match(questionStartRegex);
+    if (qMatch) {
+      finalizeQuestion();
+      currentQ = {
+        questionText: qMatch[1].trim(),
+        options: [],
+        rawAnswer: ''
+      };
+      continue;
+    }
+
+    const optMatch = line.match(optionLineRegex);
+    if (optMatch && currentQ && !currentQ.rawAnswer) {
+      currentQ.options.push(optMatch[1].trim());
+      continue;
+    }
+
+    if (currentQ) {
+      if (currentQ.rawAnswer) {
+        currentQ.rawAnswer += ' ' + line;
+      } else if (currentQ.options.length > 0) {
+        const lastIdx = currentQ.options.length - 1;
+        currentQ.options[lastIdx] += ' ' + line;
+      } else {
+        currentQ.questionText += ' ' + line;
+      }
+    }
+  }
+
+  finalizeQuestion();
+  return questions;
+}
+
+// دالة إدخال مجموعة أسئلة دفعة واحدة داخل قاعدة البيانات
+async function insertParsedQuestionsToQuiz(quizId, parsedQuestions, clientOrPool = pool) {
+  if (!Array.isArray(parsedQuestions) || parsedQuestions.length === 0) {
+    return 0;
+  }
+
+  const orderRes = await clientOrPool.query(
+    'SELECT COALESCE(MAX(question_order), 0) AS max_order FROM questions WHERE quiz_id = $1',
+    [quizId]
+  );
+  let nextOrder = Number(orderRes.rows[0].max_order) + 1;
+  let insertedCount = 0;
+
+  for (const q of parsedQuestions) {
+    const questionText = String(q.questionText || '').trim();
+    const options = Array.isArray(q.options) ? q.options.map((o) => String(o).trim()).filter(Boolean) : [];
+    const correctAnswers = Array.isArray(q.correctAnswers)
+      ? q.correctAnswers.map((c) => String(c).trim()).filter(Boolean)
+      : [];
+    const points = Number(q.points) || 1;
+    const questionType = q.questionType === 'checkbox' || correctAnswers.length > 1 ? 'checkbox' : 'mcq';
+
+    if (!questionText || options.length < 2 || correctAnswers.length === 0) {
+      continue;
+    }
+
+    await clientOrPool.query(
+      `INSERT INTO questions (quiz_id, question_order, question_type, question_text, options, correct_answers, points)
+       VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7)`,
+      [quizId, nextOrder++, questionType, questionText, JSON.stringify(options), JSON.stringify(correctAnswers), points]
+    );
+    insertedCount++;
+  }
+
+  return insertedCount;
 }
 
 app.get('/api/health', async (_req, res) => {
@@ -427,16 +560,19 @@ app.get('/api/admin/dashboard', async (req, res) => {
   }
 });
 
-// إنشاء كويز جديد
+// إنشاء كويز جديد (مع إمكانية استيراد الأسئلة تلقائياً من الـ PDF المرفوع)
 app.post('/api/admin/quizzes', async (req, res) => {
   if (!verifyAdmin(req, res)) return;
 
+  const client = await pool.connect();
   try {
     const title = String(req.body.title || '').trim();
     const accessPassword = String(req.body.accessPassword || '').trim();
     const durationMinutes = Number(req.body.durationMinutes) || 20;
     const pdfName = req.body.pdfName ? String(req.body.pdfName).trim() : null;
     const pdfData = req.body.pdfData ? String(req.body.pdfData) : null;
+    const autoImportQuestions = Boolean(req.body.autoImportQuestions);
+    const defaultPoints = Number(req.body.defaultPoints) || 1;
 
     if (!title || !accessPassword || durationMinutes < 1) {
       return res.status(400).json({
@@ -444,17 +580,103 @@ app.post('/api/admin/quizzes', async (req, res) => {
       });
     }
 
-    const result = await pool.query(
+    await client.query('BEGIN');
+
+    const result = await client.query(
       `INSERT INTO quizzes (title, access_password, duration_minutes, is_active, pdf_name, pdf_data)
        VALUES ($1, $2, $3, TRUE, $4, $5)
        RETURNING id, title, access_password, duration_minutes, is_active, pdf_name`,
       [title, accessPassword, durationMinutes, pdfName, pdfData]
     );
 
-    res.json({ ok: true, quiz: result.rows[0], message: 'تم إنشاء الكويز بنجاح.' });
+    const createdQuiz = result.rows[0];
+    let importedCount = 0;
+
+    if (pdfData && autoImportQuestions) {
+      const base64Part = pdfData.split(',').pop();
+      const buffer = Buffer.from(base64Part, 'base64');
+      const pdfResult = await pdfParse(buffer);
+      const parsed = parseQuestionsFromPdfText(pdfResult.text, defaultPoints);
+      importedCount = await insertParsedQuestionsToQuiz(createdQuiz.id, parsed, client);
+    }
+
+    await client.query('COMMIT');
+
+    const msg = importedCount > 0
+      ? `تم إنشاء الكويز بنجاح واستخراج وإضافة (${importedCount}) سؤالاً من ملف الـ PDF.`
+      : 'تم إنشاء الكويز بنجاح.';
+
+    res.json({ ok: true, quiz: createdQuiz, importedCount, message: msg });
   } catch (err) {
+    await client.query('ROLLBACK');
     console.error('Create quiz error:', err);
-    res.status(500).json({ error: 'تعذر إنشاء الكويز.' });
+    res.status(500).json({ error: 'تعذر إنشاء الكويز: ' + err.message });
+  } finally {
+    client.release();
+  }
+});
+
+// استيراد الأسئلة والإجابات من ملف PDF إلى كويز موجود
+app.post('/api/admin/quizzes/:id/import-pdf', async (req, res) => {
+  if (!verifyAdmin(req, res)) return;
+
+  const client = await pool.connect();
+  try {
+    const quizId = Number(req.params.id);
+    const pdfData = req.body.pdfData ? String(req.body.pdfData) : '';
+    const pdfName = req.body.pdfName ? String(req.body.pdfName).trim() : null;
+    const defaultPoints = Number(req.body.defaultPoints) || 1;
+    const replaceExisting = Boolean(req.body.replaceExisting);
+
+    if (!quizId || !pdfData) {
+      return res.status(400).json({ error: 'يرجى اختيار الكويز ورفع ملف PDF صالح.' });
+    }
+
+    const quizCheck = await client.query('SELECT id FROM quizzes WHERE id = $1', [quizId]);
+    if (quizCheck.rows.length === 0) {
+      return res.status(404).json({ error: 'الكويز غير موجود.' });
+    }
+
+    const base64Part = pdfData.split(',').pop();
+    const buffer = Buffer.from(base64Part, 'base64');
+    const pdfResult = await pdfParse(buffer);
+    const parsedQuestions = parseQuestionsFromPdfText(pdfResult.text, defaultPoints);
+
+    if (parsedQuestions.length === 0) {
+      return res.status(400).json({
+        error: 'لم يتم العثور على أسئلة واضحة داخل ملف الـ PDF. تأكد أن الملف نصي وليس صوراً ممسوحة.'
+      });
+    }
+
+    await client.query('BEGIN');
+
+    if (replaceExisting) {
+      await client.query('DELETE FROM questions WHERE quiz_id = $1', [quizId]);
+    }
+
+    if (pdfName) {
+      await client.query(
+        'UPDATE quizzes SET pdf_name = $1, pdf_data = $2 WHERE id = $3',
+        [pdfName, pdfData, quizId]
+      );
+    }
+
+    const insertedCount = await insertParsedQuestionsToQuiz(quizId, parsedQuestions, client);
+
+    await client.query('COMMIT');
+
+    res.json({
+      ok: true,
+      importedCount: insertedCount,
+      totalDetected: parsedQuestions.length,
+      message: `تم استخراج وإدخال (${insertedCount}) سؤالاً بالإجابات الصحيحة في الكويز بنجاح.`
+    });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error('Import PDF questions error:', err);
+    res.status(500).json({ error: 'حدث خطأ أثناء تحليل ملف PDF: ' + err.message });
+  } finally {
+    client.release();
   }
 });
 
