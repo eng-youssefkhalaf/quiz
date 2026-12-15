@@ -51,6 +51,18 @@
         flex-wrap: wrap;
         gap: 12px;
       }
+      .quiz-filter-bar {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 12px 14px;
+        margin-top: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
       .badge-count {
         background: var(--purple);
         color: #fff;
@@ -71,9 +83,11 @@
         display: flex;
         border-bottom: 1px solid var(--border);
         margin-top: 16px;
+        flex-wrap: wrap;
       }
       .tab-btn {
         flex: 1;
+        min-width: 140px;
         padding: 12px;
         background: none;
         border: none;
@@ -115,6 +129,7 @@
         border: 1px solid var(--border);
         border-radius: 6px;
         font-size: 1rem;
+        background: #fff;
       }
       .chart-wrapper {
         max-width: 480px;
@@ -201,16 +216,25 @@
             <div style="display: flex; gap: 8px; flex-wrap: wrap">
               <button type="button" id="exportPdfBtn" class="btn btn-teal">📄 تصدير الأسئلة PDF</button>
               <button type="button" id="regradeBtn" class="btn btn-orange">🔄 إعادة تصحيح الكل</button>
-              <button type="button" id="releaseAllBtn" class="btn btn-green">إظهار النتيجة للكل</button>
+              <button type="button" id="releaseAllBtn" class="btn btn-green">إظهار النتيجة</button>
               <button type="button" id="hideAllBtn" class="btn btn-outline">إخفاء النتيجة</button>
               <button type="button" id="refreshBtn" class="btn">تحديث</button>
             </div>
+          </div>
+
+          <div class="quiz-filter-bar">
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; flex:1;">
+              <label for="adminQuizFilter" style="font-weight:700;">الكويز المحدد:</label>
+              <select id="adminQuizFilter" style="min-width:240px;"></select>
+            </div>
+            <div id="selectedQuizInfo" style="font-size:0.9rem; color:#334155; font-weight:600;"></div>
           </div>
 
           <div class="tabs">
             <button type="button" class="tab-btn active" data-tab="summary">ملخص (رسوم بيانية)</button>
             <button type="button" class="tab-btn" data-tab="question">السؤال</button>
             <button type="button" class="tab-btn" data-tab="individual">فردي (لكل طالب)</button>
+            <button type="button" class="tab-btn" data-tab="manage">إدارة الكويزات والأسئلة</button>
           </div>
         </div>
 
@@ -220,7 +244,7 @@
             <div id="surveyChartsContainer"></div>
           </div>
           <div class="card">
-            <h3>ملخص أداء الطلاب في أسئلة الاختبار</h3>
+            <h3>ملخص أداء الطلاب في أسئلة الكويز</h3>
             <div id="quizChartsContainer"></div>
           </div>
         </div>
@@ -245,12 +269,89 @@
             <div id="individualStudentCard" style="margin-top: 16px"></div>
           </div>
         </div>
+
+        <div id="tab-manage" class="hidden">
+          <div class="card">
+            <h3 style="margin-top: 0">1. إنشاء كويز جديد أو تعديل كويز حالي (مع إمكانية رفع ملف PDF)</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
+              <div>
+                <label style="display:block; font-weight:700; margin-bottom:6px;">اسم الكويز *</label>
+                <input type="text" id="quizTitleInput" placeholder="مثال: كويز قواعد البيانات - سكشن 1" style="width:100%;" />
+              </div>
+              <div>
+                <label style="display:block; font-weight:700; margin-bottom:6px;">كلمة السر الخاصة بالكويز *</label>
+                <input type="text" id="quizPassInput" placeholder="مثال: DB2026" style="width:100%;" />
+              </div>
+              <div>
+                <label style="display:block; font-weight:700; margin-bottom:6px;">المدة بالدقائق *</label>
+                <input type="number" id="quizDurationInput" value="20" min="1" style="width:100%;" />
+              </div>
+              <div>
+                <label style="display:block; font-weight:700; margin-bottom:6px;">رفع ملف الأسئلة PDF (اختياري)</label>
+                <input type="file" id="quizPdfFile" accept="application/pdf" style="width:100%; padding:7px;" />
+              </div>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
+              <button type="button" id="saveQuizBtn" class="btn btn-green">💾 حفظ الكويز</button>
+              <button type="button" id="resetQuizFormBtn" class="btn btn-outline">مسح الحقول / كويز جديد</button>
+            </div>
+            <div id="quizzesListBox" style="margin-top: 18px;"></div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-top: 0">2. إضافة سؤال إلى الكويز</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
+              <div>
+                <label style="display:block; font-weight:700; margin-bottom:6px;">الكويز التابع له السؤال *</label>
+                <select id="newQQuizSelect" style="width:100%;"></select>
+              </div>
+              <div>
+                <label style="display:block; font-weight:700; margin-bottom:6px;">نوع السؤال</label>
+                <select id="newQTypeSelect" style="width:100%;">
+                  <option value="mcq">اختيار من متعدد (إجابة واحدة)</option>
+                  <option value="checkbox">اختيار متعدد (أكثر من إجابة)</option>
+                </select>
+              </div>
+              <div>
+                <label style="display:block; font-weight:700; margin-bottom:6px;">درجة السؤال</label>
+                <input type="number" id="newQPointsInput" value="1" min="1" style="width:100%;" />
+              </div>
+            </div>
+
+            <div style="margin-top:12px;">
+              <label style="display:block; font-weight:700; margin-bottom:6px;">نص السؤال *</label>
+              <input type="text" id="newQTextInput" placeholder="اكتب نص السؤال هنا..." style="width:100%;" />
+            </div>
+
+            <div style="margin-top:12px;">
+              <label style="display:block; font-weight:700; margin-bottom:6px;">الخيارات (خيار واحد في كل سطر) *</label>
+              <textarea id="newQOptionsInput" rows="4" placeholder="مثال:
+SELECT
+INSERT
+UPDATE
+DELETE" style="width:100%; padding:10px; border:1px solid var(--border); border-radius:6px; font-size:1rem;"></textarea>
+            </div>
+
+            <div style="margin-top:12px;">
+              <label style="display:block; font-weight:700; margin-bottom:6px;">الإجابة الصحيحة (اكتب نص الخيار الصحيح مطابقًا تمامًا، أو أكثر من خيار مفصول بفاصلة للمتعدد) *</label>
+              <input type="text" id="newQCorrectInput" placeholder="مثال: SELECT" style="width:100%;" />
+            </div>
+
+            <div style="margin-top:14px;">
+              <button type="button" id="addQuestionBtn" class="btn">➕ إضافة السؤال</button>
+            </div>
+
+            <div id="manageQuestionsList" style="margin-top: 20px;"></div>
+          </div>
+        </div>
       </div>
     </div>
 
     <script>
       let adminKey = "";
       let dashboardData = null;
+      let selectedQuizId = "all";
+      let editingQuizId = null;
       let activeCharts = [];
 
       const PIE_COLORS = [
@@ -276,9 +377,74 @@
       }
 
       function getAdminHeaders(includeJson = false) {
-        const headers = { "x-admin-key": adminKey };
-        if (includeJson) headers["Content-Type"] = "application/json";
-        return headers;
+        return includeJson ? { "Content-Type": "application/json" } : {};
+      }
+
+      function fileToBase64(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function getFilteredData() {
+        if (!dashboardData) return { sessions: [], questions: [], surveyQuestions: [] };
+        if (selectedQuizId === "all") {
+          return {
+            sessions: dashboardData.sessions,
+            questions: dashboardData.questions,
+            surveyQuestions: dashboardData.surveyQuestions
+          };
+        }
+        const qIdNum = Number(selectedQuizId);
+        return {
+          sessions: dashboardData.sessions.filter((s) => Number(s.quiz_id) === qIdNum),
+          questions: dashboardData.questions.filter((q) => Number(q.quiz_id) === qIdNum),
+          surveyQuestions: dashboardData.surveyQuestions
+        };
+      }
+
+      function populateQuizFilter() {
+        const sel = document.getElementById("adminQuizFilter");
+        const quizzes = Array.isArray(dashboardData.quizzes) ? dashboardData.quizzes : [];
+        sel.innerHTML = `<option value="all">كل الكويزات (${dashboardData.sessions.length} رد)</option>` +
+          quizzes.map((qz) => {
+            const count = dashboardData.sessions.filter((s) => Number(s.quiz_id) === Number(qz.id)).length;
+            return `<option value="${qz.id}">${qz.title} (${count} رد)</option>`;
+          }).join("");
+
+        if (selectedQuizId !== "all" && quizzes.some((q) => String(q.id) === String(selectedQuizId))) {
+          sel.value = String(selectedQuizId);
+        } else {
+          selectedQuizId = "all";
+          sel.value = "all";
+        }
+        updateSelectedQuizInfo();
+      }
+
+      function updateSelectedQuizInfo() {
+        const infoEl = document.getElementById("selectedQuizInfo");
+        if (selectedQuizId === "all") {
+          infoEl.textContent = `إجمالي الكويزات: ${(dashboardData.quizzes || []).length}`;
+          return;
+        }
+        const qz = (dashboardData.quizzes || []).find((q) => Number(q.id) === Number(selectedQuizId));
+        if (!qz) {
+          infoEl.textContent = "";
+          return;
+        }
+        infoEl.textContent = `باسورد الكويز: ${qz.access_password} | المدة: ${qz.duration_minutes} دقيقة`;
+      }
+
+      function refreshFilteredViews() {
+        updateSelectedQuizInfo();
+        renderHeaderStats();
+        renderSummaryCharts();
+        populateQuestionSelector();
+        populateStudentSelector();
+        renderManagementSection();
       }
 
       async function loadDashboard() {
@@ -300,10 +466,7 @@
 
         try {
           const url = `/api/admin/dashboard?key=${encodeURIComponent(candidateKey)}`;
-          const res = await fetch(url, {
-            method: "GET",
-            headers: { "x-admin-key": candidateKey }
-          });
+          const res = await fetch(url, { method: "GET" });
 
           const text = await res.text();
           let data = {};
@@ -320,6 +483,7 @@
 
           adminKey = candidateKey;
           dashboardData = {
+            quizzes: Array.isArray(data.quizzes) ? data.quizzes : [],
             sessions: Array.isArray(data.sessions) ? data.sessions : [],
             questions: Array.isArray(data.questions) ? data.questions : [],
             surveyQuestions: Array.isArray(data.surveyQuestions) ? data.surveyQuestions : []
@@ -328,10 +492,8 @@
           document.getElementById("loginCard").classList.add("hidden");
           document.getElementById("dashboardContent").classList.remove("hidden");
 
-          renderHeaderStats();
-          renderSummaryCharts();
-          populateQuestionSelector();
-          populateStudentSelector();
+          populateQuizFilter();
+          refreshFilteredViews();
         } catch (err) {
           errorEl.textContent = err.message || "تعذر الاتصال بالسيرفر.";
         } finally {
@@ -340,13 +502,166 @@
         }
       }
 
+      function resetQuizForm() {
+        editingQuizId = null;
+        document.getElementById("quizTitleInput").value = "";
+        document.getElementById("quizPassInput").value = "";
+        document.getElementById("quizDurationInput").value = "20";
+        document.getElementById("quizPdfFile").value = "";
+        document.getElementById("saveQuizBtn").textContent = "💾 حفظ الكويز";
+      }
+
+      function startEditQuiz(quizId) {
+        const qz = (dashboardData.quizzes || []).find((q) => Number(q.id) === Number(quizId));
+        if (!qz) return;
+        editingQuizId = qz.id;
+        document.getElementById("quizTitleInput").value = qz.title;
+        document.getElementById("quizPassInput").value = qz.access_password;
+        document.getElementById("quizDurationInput").value = qz.duration_minutes;
+        document.getElementById("quizPdfFile").value = "";
+        document.getElementById("saveQuizBtn").textContent = "✏️ حفظ تعديل الكويز";
+      }
+
+      async function saveQuiz() {
+        const title = document.getElementById("quizTitleInput").value.trim();
+        const accessPassword = document.getElementById("quizPassInput").value.trim();
+        const durationMinutes = Number(document.getElementById("quizDurationInput").value) || 20;
+        const fileInput = document.getElementById("quizPdfFile");
+
+        let pdfName = null;
+        let pdfData = null;
+        if (fileInput.files && fileInput.files[0]) {
+          const f = fileInput.files[0];
+          pdfName = f.name;
+          pdfData = await fileToBase64(f);
+        }
+
+        const url = editingQuizId
+          ? buildAdminUrl(`/api/admin/quizzes/${editingQuizId}`)
+          : buildAdminUrl("/api/admin/quizzes");
+        const method = editingQuizId ? "PUT" : "POST";
+
+        const res = await fetch(url, {
+          method,
+          headers: getAdminHeaders(true),
+          body: JSON.stringify({ title, accessPassword, durationMinutes, pdfName, pdfData })
+        });
+        const data = await res.json();
+        if (!res.ok) return alert(data.error || "تعذر حفظ الكويز.");
+
+        alert(data.message || "تم الحفظ.");
+        resetQuizForm();
+        await loadDashboard();
+      }
+
+      async function deleteQuiz(quizId) {
+        if (!confirm("حذف هذا الكويز سيحذف أسئلته المرتبطة به. هل تريد المتابعة؟")) return;
+        const res = await fetch(buildAdminUrl(`/api/admin/quizzes/${quizId}`), {
+          method: "DELETE",
+          headers: getAdminHeaders(true)
+        });
+        const data = await res.json();
+        if (!res.ok) return alert(data.error || "تعذر حذف الكويز.");
+        if (Number(selectedQuizId) === Number(quizId)) selectedQuizId = "all";
+        await loadDashboard();
+      }
+
+      async function addNewQuestion() {
+        const quizId = Number(document.getElementById("newQQuizSelect").value);
+        const questionType = document.getElementById("newQTypeSelect").value;
+        const points = Number(document.getElementById("newQPointsInput").value) || 1;
+        const questionText = document.getElementById("newQTextInput").value.trim();
+        const options = document.getElementById("newQOptionsInput").value
+          .split("\n")
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const correctAnswers = document.getElementById("newQCorrectInput").value
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+
+        const res = await fetch(buildAdminUrl("/api/admin/questions"), {
+          method: "POST",
+          headers: getAdminHeaders(true),
+          body: JSON.stringify({ quizId, questionType, points, questionText, options, correctAnswers })
+        });
+        const data = await res.json();
+        if (!res.ok) return alert(data.error || "تعذر إضافة السؤال.");
+
+        document.getElementById("newQTextInput").value = "";
+        document.getElementById("newQOptionsInput").value = "";
+        document.getElementById("newQCorrectInput").value = "";
+        alert(data.message || "تمت إضافة السؤال.");
+        await loadDashboard();
+      }
+
+      async function deleteQuestion(questionId) {
+        if (!confirm("هل تريد حذف هذا السؤال؟")) return;
+        const res = await fetch(buildAdminUrl(`/api/admin/questions/${questionId}`), {
+          method: "DELETE",
+          headers: getAdminHeaders(true)
+        });
+        const data = await res.json();
+        if (!res.ok) return alert(data.error || "تعذر حذف السؤال.");
+        await loadDashboard();
+      }
+
+      function renderManagementSection() {
+        const quizzes = dashboardData.quizzes || [];
+        const listBox = document.getElementById("quizzesListBox");
+
+        listBox.innerHTML = quizzes.map((qz) => {
+          const qCount = (dashboardData.questions || []).filter((q) => Number(q.quiz_id) === Number(qz.id)).length;
+          const pdfLink = qz.pdf_name
+            ? `<a href="${buildAdminUrl(`/api/admin/quizzes/${qz.id}/pdf`)}" target="_blank" style="color:var(--teal);font-weight:700;margin-right:8px;">📄 ${qz.pdf_name}</a>`
+            : `<span style="color:#64748b;font-size:0.85rem;">بدون ملف PDF</span>`;
+
+          return `
+            <div class="opt-box" style="align-items:center;flex-wrap:wrap;gap:10px;">
+              <div>
+                <strong>${qz.title}</strong>
+                <span class="points-badge">باسورد: ${qz.access_password}</span>
+                <span class="points-badge">${qz.duration_minutes} دقيقة</span>
+                <span class="points-badge">${qCount} سؤال</span>
+                ${pdfLink}
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button type="button" class="btn btn-outline" onclick="startEditQuiz(${qz.id})">تعديل</button>
+                <button type="button" class="btn btn-red" onclick="deleteQuiz(${qz.id})">حذف</button>
+              </div>
+            </div>
+          `;
+        }).join("") || "<p style='color:#64748b;'>لا توجد كويزات بعد.</p>";
+
+        const qSelect = document.getElementById("newQQuizSelect");
+        const currentTarget = selectedQuizId !== "all" ? String(selectedQuizId) : (quizzes[0] ? String(quizzes[0].id) : "");
+        qSelect.innerHTML = quizzes.map((qz) => `<option value="${qz.id}">${qz.title}</option>`).join("");
+        if (currentTarget) qSelect.value = currentTarget;
+
+        const { questions } = getFilteredData();
+        document.getElementById("manageQuestionsList").innerHTML = questions.map((q, idx) => `
+          <div class="opt-box" style="align-items:center;gap:10px;">
+            <div>
+              <strong>${idx + 1}. ${q.question_text}</strong>
+              <span class="points-badge">${q.points || 1} درجة</span>
+            </div>
+            <button type="button" class="btn btn-red" onclick="deleteQuestion(${q.id})">حذف</button>
+          </div>
+        `).join("");
+      }
+
       function exportQuestionsToPdf() {
-        if (!dashboardData || !Array.isArray(dashboardData.questions) || dashboardData.questions.length === 0) {
-          alert("لا توجد أسئلة متاحة للتصدير.");
+        const { questions } = getFilteredData();
+        if (!questions || questions.length === 0) {
+          alert("لا توجد أسئلة متاحة للتصدير لهذا الاختيار.");
           return;
         }
 
-        const questions = dashboardData.questions;
+        const qzObj = selectedQuizId !== "all"
+          ? (dashboardData.quizzes || []).find((q) => Number(q.id) === Number(selectedQuizId))
+          : null;
+        const reportTitle = qzObj ? `أسئلة وإجابات: ${qzObj.title}` : "الأسئلة والاختيارات والإجابات الصحيحة";
+
         const totalPoints = questions.reduce((sum, q) => sum + (Number(q.points) || 1), 0);
 
         const blocks = questions.map((q, idx) => {
@@ -376,7 +691,7 @@
           <html lang="ar" dir="rtl">
           <head>
             <meta charset="UTF-8" />
-            <title>الأسئلة والإجابات الصحيحة</title>
+            <title>${reportTitle}</title>
             <style>
               * { box-sizing: border-box; font-family: "Segoe UI", Tahoma, Arial, sans-serif; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
               body { margin: 0; padding: 24px; background: #fff; color: #0f172a; }
@@ -384,7 +699,7 @@
           </head>
           <body>
             <div style="border-bottom:3px solid #673ab7;padding-bottom:12px;margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-              <h2 style="margin:0;">الأسئلة والاختيارات والإجابات الصحيحة</h2>
+              <h2 style="margin:0;">${reportTitle}</h2>
               <div style="background:#f3e8ff;color:#4c1d95;padding:6px 12px;border-radius:8px;font-weight:700;">عدد الأسئلة: ${questions.length} | إجمالي الدرجات: ${totalPoints}</div>
             </div>
             ${blocks}
@@ -396,11 +711,17 @@
       }
 
       async function regradeAllStudents() {
-        if (!confirm("إعادة حساب درجات كل الطلاب والمجموع النهائي حسب الأسئلة الحالية؟")) return;
+        const payload = selectedQuizId !== "all" ? { quizId: Number(selectedQuizId) } : {};
+        const msg = selectedQuizId !== "all"
+          ? "إعادة حساب درجات طلاب الكويز المحدد حسب أسئلته الحالية؟"
+          : "إعادة حساب درجات كل الطلاب في جميع الكويزات؟";
+        if (!confirm(msg)) return;
+
         try {
           const res = await fetch(buildAdminUrl("/api/admin/regrade-all"), {
             method: "POST",
-            headers: getAdminHeaders(true)
+            headers: getAdminHeaders(true),
+            body: JSON.stringify(payload)
           });
           const data = await res.json();
           if (!res.ok) return alert(data.error || "فشل إعادة التصحيح.");
@@ -414,13 +735,13 @@
       function switchTab(tabName, btn) {
         document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
         if (btn) btn.classList.add("active");
-        ["summary", "question", "individual"].forEach((t) => {
+        ["summary", "question", "individual", "manage"].forEach((t) => {
           document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tabName);
         });
       }
 
       function renderHeaderStats() {
-        const sessions = dashboardData.sessions;
+        const { sessions } = getFilteredData();
         document.getElementById("totalResponsesBadge").textContent = sessions.length;
         const completed = sessions.filter((s) => s.session_status === "completed").length;
         const cheated = sessions.filter((s) => s.session_status === "cheated").length;
@@ -438,10 +759,10 @@
         surveyBox.innerHTML = "";
         quizBox.innerHTML = "";
 
-        const sessions = dashboardData.sessions;
+        const { sessions, questions, surveyQuestions } = getFilteredData();
         const canChart = typeof Chart !== "undefined";
 
-        dashboardData.surveyQuestions.forEach((sq, idx) => {
+        surveyQuestions.forEach((sq, idx) => {
           const wrap = document.createElement("div");
           wrap.className = "q-review";
 
@@ -473,7 +794,7 @@
           }
         });
 
-        dashboardData.questions.forEach((q, idx) => {
+        questions.forEach((q, idx) => {
           const wrap = document.createElement("div");
           wrap.className = "q-review";
           const opts = Array.isArray(q.options) ? q.options : [];
@@ -499,22 +820,23 @@
       }
 
       function populateQuestionSelector() {
+        const { questions } = getFilteredData();
         const sel = document.getElementById("questionSelector");
-        if (dashboardData.questions.length === 0) {
+        if (questions.length === 0) {
           sel.innerHTML = "<option>لا توجد أسئلة</option>";
           document.getElementById("singleQuestionStatsBox").innerHTML = "";
           return;
         }
-        sel.innerHTML = dashboardData.questions.map((q, i) => `<option value="${q.id}">سؤال ${i + 1} (${q.points || 1} درجة): ${q.question_text}</option>`).join("");
+        sel.innerHTML = questions.map((q, i) => `<option value="${q.id}">سؤال ${i + 1} (${q.points || 1} درجة): ${q.question_text}</option>`).join("");
         renderSingleQuestionStats();
       }
 
       function renderSingleQuestionStats() {
+        const { sessions, questions } = getFilteredData();
         const qId = Number(document.getElementById("questionSelector").value);
-        const q = dashboardData.questions.find((item) => item.id === qId);
+        const q = questions.find((item) => item.id === qId);
         if (!q) return;
 
-        const sessions = dashboardData.sessions;
         const opts = Array.isArray(q.options) ? q.options : [];
         const correctList = normalizeAnswers(q.correct_answers, opts);
         let html = `<h4>${q.question_text} <span class="points-badge">${q.points || 1} درجة</span></h4>`;
@@ -529,21 +851,29 @@
       }
 
       function populateStudentSelector() {
+        const { sessions } = getFilteredData();
         const sel = document.getElementById("studentSelector");
-        if (dashboardData.sessions.length === 0) {
+        if (sessions.length === 0) {
           sel.innerHTML = "<option>لا يوجد طلاب بعد</option>";
           document.getElementById("individualStudentCard").innerHTML = "";
           document.getElementById("individualReleaseBox").innerHTML = "";
           return;
         }
-        sel.innerHTML = dashboardData.sessions.map((s) => `<option value="${s.id}">${s.student_name} (${s.student_email}) - ${s.score}/${s.total_questions}</option>`).join("");
+        sel.innerHTML = sessions.map((s) =>
+          `<option value="${s.id}">${s.student_name} (${s.student_email}) - ${s.quiz_title || ""} - ${s.score}/${s.total_questions}</option>`
+        ).join("");
         renderIndividualStudent();
       }
 
       function renderIndividualStudent() {
+        const { sessions } = getFilteredData();
         const sId = Number(document.getElementById("studentSelector").value);
-        const st = dashboardData.sessions.find((item) => item.id === sId);
+        const st = sessions.find((item) => item.id === sId);
         if (!st) return;
+
+        const studentQuestions = st.quiz_id
+          ? dashboardData.questions.filter((q) => Number(q.quiz_id) === Number(st.quiz_id))
+          : dashboardData.questions;
 
         document.getElementById("individualReleaseBox").innerHTML = st.result_released
           ? `<button type="button" class="btn btn-red" onclick="toggleReleaseSingle(${st.id}, false)">إخفاء النتيجة عن هذا الطالب</button>`
@@ -559,14 +889,14 @@
 
         let html = `
           <div style="background:#f8fafc;padding:14px;border-radius:8px;margin-bottom:16px;border:1px solid #e2e8f0;">
-            <p style="margin:4px 0;"><strong>الاسم:</strong> ${st.student_name} | <strong>البريد:</strong> ${st.student_email} | <strong>كلمة المرور:</strong> ${st.student_password}</p>
+            <p style="margin:4px 0;"><strong>الكويز:</strong> ${st.quiz_title || "-"} | <strong>الاسم:</strong> ${st.student_name} | <strong>البريد:</strong> ${st.student_email} | <strong>كلمة المرور:</strong> ${st.student_password}</p>
             <p style="margin:4px 0;"><strong>الدرجة النهائية:</strong> ${st.score} من ${st.total_questions} | <strong>الحالة:</strong> <span class="status-pill ${stClass}">${stLabel}</span> (${st.status_reason || ""})</p>
             <p style="margin:4px 0;"><strong>حالة عرض النتيجة للطالب:</strong> ${st.result_released ? "✅ ظاهرة للطالب" : "🔒 مخفية عن الطالب"}</p>
           </div>
-          <h3>إجابات الطالب في الامتحان</h3>
+          <h3>إجابات الطالب في الكويز</h3>
         `;
 
-        dashboardData.questions.forEach((q, idx) => {
+        studentQuestions.forEach((q, idx) => {
           const opts = Array.isArray(q.options) ? q.options : [];
           const userList = normalizeAnswers(st.quiz_answers?.[q.id], opts);
           const correctList = normalizeAnswers(q.correct_answers, opts);
@@ -628,14 +958,18 @@
       }
 
       async function toggleReleaseAll(released) {
+        const body = selectedQuizId !== "all"
+          ? { releaseAll: true, quizId: Number(selectedQuizId), released }
+          : { releaseAll: true, released };
+
         try {
           const res = await fetch(buildAdminUrl("/api/admin/release-results"), {
             method: "POST",
             headers: getAdminHeaders(true),
-            body: JSON.stringify({ releaseAll: true, released })
+            body: JSON.stringify(body)
           });
           const data = await res.json();
-          if (!res.ok) return alert(data.error || "تعذر تحديث النتائج للجميع.");
+          if (!res.ok) return alert(data.error || "تعذر تحديث النتائج.");
           alert(data.message || "تم التحديث");
           await loadDashboard();
         } catch (_) {
@@ -647,6 +981,10 @@
       document.getElementById("adminKeyInput").addEventListener("keydown", (e) => {
         if (e.key === "Enter") { e.preventDefault(); loadDashboard(); }
       });
+      document.getElementById("adminQuizFilter").addEventListener("change", (e) => {
+        selectedQuizId = e.target.value;
+        refreshFilteredViews();
+      });
       document.getElementById("exportPdfBtn").addEventListener("click", exportQuestionsToPdf);
       document.getElementById("regradeBtn").addEventListener("click", regradeAllStudents);
       document.getElementById("releaseAllBtn").addEventListener("click", () => toggleReleaseAll(true));
@@ -654,6 +992,10 @@
       document.getElementById("refreshBtn").addEventListener("click", loadDashboard);
       document.getElementById("questionSelector").addEventListener("change", renderSingleQuestionStats);
       document.getElementById("studentSelector").addEventListener("change", renderIndividualStudent);
+      document.getElementById("saveQuizBtn").addEventListener("click", saveQuiz);
+      document.getElementById("resetQuizFormBtn").addEventListener("click", resetQuizForm);
+      document.getElementById("addQuestionBtn").addEventListener("click", addNewQuestion);
+
       document.querySelectorAll(".tab-btn").forEach((btn) => {
         btn.addEventListener("click", () => switchTab(btn.getAttribute("data-tab"), btn));
       });
