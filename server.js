@@ -47,7 +47,6 @@ function normalizeAnswers(rawList, options) {
     .filter((v) => v.trim() !== '');
 }
 
-// دالة موحدة لحساب درجة الطالب والمجموع الكلي بناءً على الأسئلة الحالية ونقاطها
 function calculateStudentGrade(quizAnswers, questions) {
   let score = 0;
   let maxPossibleScore = 0;
@@ -82,41 +81,85 @@ app.get('/api/health', async (_req, res) => {
   }
 });
 
-// 1. بدء الامتحان
+// جلب قائمة الكويزات المتاحة للطالب (بدون كلمة السر)
+app.get('/api/quizzes', async (_req, res) => {
+  try {
+    const qRes = await pool.query(
+      `SELECT id, title, duration_minutes
+       FROM quizzes
+       WHERE is_active = TRUE
+       ORDER BY id ASC`
+    );
+    res.json({ quizzes: qRes.rows });
+  } catch (err) {
+    console.error('Get quizzes error:', err);
+    res.status(500).json({ error: 'تعذر جلب قائمة الكويزات.' });
+  }
+});
+
+// 1. بدء الامتحان: التحقق من اختيار الكويز وكلمة سر الكويز
 app.post('/api/start-exam', async (req, res) => {
   try {
-    const studentName = (req.body.studentName || '').trim();
-    const studentEmail = (req.body.studentEmail || '').trim().toLowerCase();
-    const studentPassword = (req.body.studentPassword || '').trim();
+    const quizId = Number(req.body.quizId);
+    const quizPassword = String(req.body.quizPassword || '').trim();
+    const studentName = String(req.body.studentName || '').trim();
+    const studentEmail = String(req.body.studentEmail || '').trim().toLowerCase();
+    const studentPassword = String(req.body.studentPassword || '').trim();
+
+    if (!quizId) {
+      return res.status(400).json({ error: 'يرجى اختيار الكويز المطلوب.' });
+    }
+
+    if (!quizPassword) {
+      return res.status(400).json({ error: 'يرجى إدخال كلمة السر الخاصة بالكويز.' });
+    }
 
     if (!studentName || !studentEmail || !studentEmail.includes('@') || studentPassword.length < 4) {
       return res.status(400).json({
-        error: 'يرجى إدخال الاسم الكامل، البريد الإلكتروني، وكلمة مرور لا تقل عن 4 أحرف/أرقام.'
+        error: 'يرجى إدخال الاسم الكامل، البريد الإلكتروني، وكلمة مرور شخصية لا تقل عن 4 أحرف/أرقام.'
       });
     }
 
+    const quizRes = await pool.query(
+      `SELECT id, title, access_password, duration_minutes, is_active
+       FROM quizzes
+       WHERE id = $1`,
+      [quizId]
+    );
+
+    if (quizRes.rows.length === 0 || !quizRes.rows[0].is_active) {
+      return res.status(404).json({ error: 'الكويز المختار غير متاح حالياً.' });
+    }
+
+    const quiz = quizRes.rows[0];
+    if (String(quiz.access_password || '').trim() !== quizPassword) {
+      return res.status(401).json({ error: 'كلمة السر الخاصة بهذا الكويز غير صحيحة.' });
+    }
+
     const existing = await pool.query(
-      'SELECT id FROM exam_sessions WHERE student_email = $1',
-      [studentEmail]
+      'SELECT id FROM exam_sessions WHERE student_email = $1 AND quiz_id = $2',
+      [studentEmail, quizId]
     );
 
     if (existing.rows.length > 0) {
       return res.status(409).json({
-        error: 'هذا البريد الإلكتروني دخل الامتحان مسبقا. إذا كنت تريد معرفة نتيجتك بعد إعلانها انتقل لصفحة النتائج.'
+        error: 'هذا البريد الإلكتروني دخل هذا الكويز مسبقاً. يمكنك مراجعة نتيجتك من صفحة النتائج بعد اعتمادها.'
       });
     }
 
     const sessionRes = await pool.query(
-      `INSERT INTO exam_sessions (student_name, student_email, student_password, session_status, status_reason)
-       VALUES ($1, $2, $3, 'in_progress', 'بدأ الطالب الاختبار')
+      `INSERT INTO exam_sessions (student_name, student_email, student_password, quiz_id, session_status, status_reason)
+       VALUES ($1, $2, $3, $4, 'in_progress', 'بدأ الطالب الاختبار')
        RETURNING id`,
-      [studentName, studentEmail, studentPassword]
+      [studentName, studentEmail, studentPassword, quizId]
     );
 
     const qRes = await pool.query(
-      `SELECT id, question_order, question_type, question_text, options, points
+      `SELECT id, quiz_id, question_order, question_type, question_text, options, points
        FROM questions
-       ORDER BY RANDOM()`
+       WHERE quiz_id = $1
+       ORDER BY RANDOM()`,
+      [quizId]
     );
 
     const shuffledQuestions = qRes.rows.map((q) => ({
@@ -132,6 +175,9 @@ app.post('/api/start-exam', async (req, res) => {
 
     res.json({
       sessionId: sessionRes.rows[0].id,
+      quizId: quiz.id,
+      quizTitle: quiz.title,
+      durationMinutes: Number(quiz.duration_minutes) || 20,
       questions: shuffledQuestions,
       surveyQuestions: sRes.rows
     });
@@ -141,7 +187,7 @@ app.post('/api/start-exam', async (req, res) => {
   }
 });
 
-// 2. تسليم الامتحان وحساب الدرجة بالنقاط
+// 2. تسليم الامتحان وحساب الدرجة حسب أسئلة هذا الكويز فقط
 app.post('/api/submit-exam', async (req, res) => {
   try {
     const {
@@ -157,9 +203,25 @@ app.post('/api/submit-exam', async (req, res) => {
       return res.status(400).json({ error: 'بيانات الجلسة غير مكتملة.' });
     }
 
-    const qRes = await pool.query(
-      'SELECT id, options, correct_answers, points FROM questions ORDER BY question_order ASC'
+    const sessionCheck = await pool.query(
+      'SELECT id, quiz_id FROM exam_sessions WHERE id = $1 AND student_email = $2',
+      [sessionId, studentEmail.trim().toLowerCase()]
     );
+
+    if (sessionCheck.rows.length === 0) {
+      return res.status(404).json({ error: 'الجلسة غير موجودة.' });
+    }
+
+    const sessionQuizId = sessionCheck.rows[0].quiz_id;
+
+    const qRes = sessionQuizId
+      ? await pool.query(
+          'SELECT id, options, correct_answers, points FROM questions WHERE quiz_id = $1 ORDER BY question_order ASC',
+          [sessionQuizId]
+        )
+      : await pool.query(
+          'SELECT id, options, correct_answers, points FROM questions ORDER BY question_order ASC'
+        );
 
     const { score, totalPoints } = calculateStudentGrade(quizAnswers, qRes.rows);
 
@@ -198,21 +260,29 @@ app.post('/api/submit-exam', async (req, res) => {
   }
 });
 
-// 3. مسار إعادة التصحيح الشامل لجميع الطلاب عند حذف أو تعديل سؤال أو درجاته
+// 3. إعادة التصحيح الشامل (لكويز محدد أو لكل الكويزات)
 app.post('/api/admin/regrade-all', async (req, res) => {
   if (!verifyAdmin(req, res)) return;
 
   try {
+    const targetQuizId = req.body?.quizId ? Number(req.body.quizId) : null;
+
     const [qRes, sRes] = await Promise.all([
-      pool.query('SELECT id, options, correct_answers, points FROM questions'),
-      pool.query('SELECT id, quiz_answers FROM exam_sessions')
+      pool.query('SELECT id, quiz_id, options, correct_answers, points FROM questions'),
+      targetQuizId
+        ? pool.query('SELECT id, quiz_id, quiz_answers FROM exam_sessions WHERE quiz_id = $1', [targetQuizId])
+        : pool.query('SELECT id, quiz_id, quiz_answers FROM exam_sessions')
     ]);
 
-    const currentQuestions = qRes.rows;
-    const allSessions = sRes.rows;
+    const allQuestions = qRes.rows;
+    const targetSessions = sRes.rows;
 
-    for (const session of allSessions) {
-      const { score, totalPoints } = calculateStudentGrade(session.quiz_answers, currentQuestions);
+    for (const session of targetSessions) {
+      const quizQuestions = session.quiz_id
+        ? allQuestions.filter((q) => Number(q.quiz_id) === Number(session.quiz_id))
+        : allQuestions;
+
+      const { score, totalPoints } = calculateStudentGrade(session.quiz_answers, quizQuestions);
       await pool.query(
         'UPDATE exam_sessions SET score = $1, total_questions = $2 WHERE id = $3',
         [score, totalPoints, session.id]
@@ -221,7 +291,7 @@ app.post('/api/admin/regrade-all', async (req, res) => {
 
     res.json({
       ok: true,
-      message: `تمت إعادة تصحيح وتحديث درجات (${allSessions.length}) طالب بنجاح بناءً على الأسئلة والدرجات الحالية.`
+      message: `تمت إعادة تصحيح وتحديث درجات (${targetSessions.length}) جلسة بنجاح.`
     });
   } catch (err) {
     console.error('Regrade all error:', err);
@@ -229,26 +299,43 @@ app.post('/api/admin/regrade-all', async (req, res) => {
   }
 });
 
-// 4. صفحة نتيجة الطالب
+// 4. صفحة نتيجة الطالب (يدعم تحديد quizId عند تعدد الكويزات لنفس البريد)
 app.post('/api/student-result', async (req, res) => {
   try {
-    const email = (req.body.studentEmail || '').trim().toLowerCase();
-    const password = (req.body.studentPassword || '').trim();
+    const email = String(req.body.studentEmail || '').trim().toLowerCase();
+    const password = String(req.body.studentPassword || '').trim();
+    const requestedQuizId = req.body.quizId ? Number(req.body.quizId) : null;
 
     if (!email || !password) {
       return res.status(400).json({ error: 'يرجى إدخال البريد الإلكتروني وكلمة المرور.' });
     }
 
-    const sessionRes = await pool.query(
-      `SELECT id, student_name, student_email, student_password, result_released,
-              session_status, status_reason, score, total_questions, quiz_answers, started_at, finished_at
-       FROM exam_sessions
-       WHERE student_email = $1`,
-      [email]
-    );
+    const sessionRes = requestedQuizId
+      ? await pool.query(
+          `SELECT s.id, s.student_name, s.student_email, s.student_password, s.quiz_id,
+                  s.result_released, s.session_status, s.status_reason, s.score,
+                  s.total_questions, s.quiz_answers, s.started_at, s.finished_at,
+                  q.title AS quiz_title
+           FROM exam_sessions s
+           LEFT JOIN quizzes q ON q.id = s.quiz_id
+           WHERE s.student_email = $1 AND s.quiz_id = $2
+           ORDER BY s.id DESC LIMIT 1`,
+          [email, requestedQuizId]
+        )
+      : await pool.query(
+          `SELECT s.id, s.student_name, s.student_email, s.student_password, s.quiz_id,
+                  s.result_released, s.session_status, s.status_reason, s.score,
+                  s.total_questions, s.quiz_answers, s.started_at, s.finished_at,
+                  q.title AS quiz_title
+           FROM exam_sessions s
+           LEFT JOIN quizzes q ON q.id = s.quiz_id
+           WHERE s.student_email = $1
+           ORDER BY s.id DESC LIMIT 1`,
+          [email]
+        );
 
     if (sessionRes.rows.length === 0) {
-      return res.status(404).json({ error: 'لا يوجد امتحان مسجل بهذا البريد الإلكتروني.' });
+      return res.status(404).json({ error: 'لا يوجد امتحان مسجل بهذه البيانات.' });
     }
 
     const student = sessionRes.rows[0];
@@ -258,20 +345,30 @@ app.post('/api/student-result', async (req, res) => {
 
     if (!student.result_released) {
       return res.status(403).json({
-        error: 'لم يتم إعلان النتيجة بعد من قبل المدرس. يرجى المحاولة لاحقا بعد اعتماد النتائج.'
+        error: 'لم يتم إعلان النتيجة بعد من قبل المدرس. يرجى المحاولة لاحقاً بعد اعتماد النتائج.'
       });
     }
 
-    const qRes = await pool.query(
-      `SELECT id, question_order, question_type, question_text, options, correct_answers, points
-       FROM questions
-       ORDER BY question_order ASC`
-    );
+    const qRes = student.quiz_id
+      ? await pool.query(
+          `SELECT id, quiz_id, question_order, question_type, question_text, options, correct_answers, points
+           FROM questions
+           WHERE quiz_id = $1
+           ORDER BY question_order ASC`,
+          [student.quiz_id]
+        )
+      : await pool.query(
+          `SELECT id, quiz_id, question_order, question_type, question_text, options, correct_answers, points
+           FROM questions
+           ORDER BY question_order ASC`
+        );
 
     res.json({
       student: {
         name: student.student_name,
         email: student.student_email,
+        quiz_id: student.quiz_id,
+        quiz_title: student.quiz_title || 'الاختبار',
         session_status: student.session_status,
         status_reason: student.status_reason,
         score: student.score,
@@ -286,23 +383,30 @@ app.post('/api/student-result', async (req, res) => {
   }
 });
 
-// 5. لوحة تحكم الأدمن
+// 5. لوحة تحكم الأدمن (ترجع الكويزات، الجلسات، الأسئلة، والاستبيان)
 app.get('/api/admin/dashboard', async (req, res) => {
   if (!verifyAdmin(req, res)) return;
 
   try {
-    const [sessionsRes, questionsRes, surveyRes] = await Promise.all([
+    const [quizzesRes, sessionsRes, questionsRes, surveyRes] = await Promise.all([
       pool.query(
-        `SELECT id, student_name, student_email, student_password, result_released,
-                session_status, status_reason, score, total_questions,
-                quiz_answers, survey_answers, started_at, finished_at
-         FROM exam_sessions
-         ORDER BY started_at DESC`
+        `SELECT id, title, access_password, duration_minutes, is_active
+         FROM quizzes
+         ORDER BY id ASC`
       ),
       pool.query(
-        `SELECT id, question_order, question_type, question_text, options, correct_answers, points
+        `SELECT s.id, s.student_name, s.student_email, s.student_password, s.quiz_id,
+                q.title AS quiz_title, s.result_released, s.session_status, s.status_reason,
+                s.score, s.total_questions, s.quiz_answers, s.survey_answers,
+                s.started_at, s.finished_at
+         FROM exam_sessions s
+         LEFT JOIN quizzes q ON q.id = s.quiz_id
+         ORDER BY s.started_at DESC`
+      ),
+      pool.query(
+        `SELECT id, quiz_id, question_order, question_type, question_text, options, correct_answers, points
          FROM questions
-         ORDER BY question_order ASC`
+         ORDER BY question_order ASC, id ASC`
       ),
       pool.query(
         `SELECT id, survey_order, section_type, question_text, options
@@ -312,6 +416,7 @@ app.get('/api/admin/dashboard', async (req, res) => {
     ]);
 
     res.json({
+      quizzes: quizzesRes.rows,
       sessions: sessionsRes.rows,
       questions: questionsRes.rows,
       surveyQuestions: surveyRes.rows
@@ -322,13 +427,26 @@ app.get('/api/admin/dashboard', async (req, res) => {
   }
 });
 
-// 6. إظهار أو إخفاء النتيجة
+// 6. إظهار أو إخفاء النتيجة (لطالب، أو لكل طلاب كويز محدد، أو للكل)
 app.post('/api/admin/release-results', async (req, res) => {
   if (!verifyAdmin(req, res)) return;
 
   try {
-    const { releaseAll, studentId, released } = req.body;
+    const { releaseAll, studentId, quizId, released } = req.body;
     const state = Boolean(released);
+
+    if (releaseAll && quizId) {
+      await pool.query('UPDATE exam_sessions SET result_released = $1 WHERE quiz_id = $2', [
+        state,
+        Number(quizId)
+      ]);
+      return res.json({
+        ok: true,
+        message: state
+          ? 'تم إظهار النتيجة لجميع طلاب هذا الكويز بنجاح.'
+          : 'تم إخفاء النتيجة عن جميع طلاب هذا الكويز.'
+      });
+    }
 
     if (releaseAll) {
       await pool.query('UPDATE exam_sessions SET result_released = $1', [state]);
