@@ -113,8 +113,7 @@
       <div id="loginBox" class="card">
         <h2>الاستعلام عن نتيجة الاختبار ومراجعة الإجابات</h2>
         <p style="color: #475569">
-          أدخل البريد الإلكتروني وكلمة المرور اللذين استخدمتهما عند دخول
-          الامتحان.
+          أدخل البريد الإلكتروني وكلمة المرور اللذين استخدمتهما عند دخول الامتحان.
         </p>
         <div id="msgBox" class="notice"></div>
 
@@ -124,12 +123,13 @@
         <label for="passInput">كلمة المرور *</label>
         <input type="password" id="passInput" placeholder="أدخل كلمة المرور" />
 
-        <button type="button" class="btn" onclick="checkResult()">عرض النتيجة</button>
+        <button type="button" id="checkBtn" class="btn">عرض النتيجة</button>
       </div>
 
       <div id="reviewBox" class="hidden">
         <div class="card" style="border-top: 8px solid var(--primary)">
           <h2 id="studentTitle" style="margin-top: 0"></h2>
+          <p id="quizNameLine" style="font-weight: 700; color: #334155; margin: 4px 0 10px;"></p>
           <div
             id="scoreSummary"
             style="font-size: 1.35rem; font-weight: 800; color: var(--primary)"
@@ -192,6 +192,8 @@
           const st = data.student;
           document.getElementById("studentTitle").textContent =
             `ورقة إجابة الطالب: ${st.name}`;
+          document.getElementById("quizNameLine").textContent =
+            `الكويز: ${st.quiz_title || "الاختبار"}`;
           document.getElementById("scoreSummary").textContent =
             `الدرجة النهائية: ${st.score} من ${st.total_questions}`;
           document.getElementById("statusInfo").textContent =
@@ -204,6 +206,7 @@
             const opts = Array.isArray(q.options) ? q.options : [];
             const userList = normalizeAnswers(st.quiz_answers?.[q.id], opts);
             const correctList = normalizeAnswers(q.correct_answers, opts);
+            const qPoints = Number(q.points) || 1;
 
             const sortedUser = [...new Set(userList)].sort();
             const sortedCorrect = [...new Set(correctList)].sort();
@@ -214,7 +217,7 @@
             const card = document.createElement("div");
             card.className = `q-card ${isCorrect ? "correct" : "wrong"}`;
 
-            let html = `<div style="font-weight:700; margin-bottom:10px;">${idx + 1}. ${q.question_text} — <span>${isCorrect ? "✅ صحيح" : "❌ خطأ"}</span></div>`;
+            let html = `<div style="font-weight:700; margin-bottom:10px;">${idx + 1}. ${q.question_text} (${isCorrect ? qPoints : 0}/${qPoints} درجة) — <span>${isCorrect ? "✅ صحيح" : "❌ خطأ"}</span></div>`;
             opts.forEach((opt) => {
               const optStr = String(opt);
               const picked = userList.includes(optStr);
@@ -241,6 +244,8 @@
           msgBox.style.display = "block";
         }
       }
+
+      document.getElementById("checkBtn").addEventListener("click", checkResult);
     </script>
   </body>
 </html>
