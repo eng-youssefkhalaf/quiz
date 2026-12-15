@@ -42,13 +42,14 @@
         font-weight: 700;
         margin-bottom: 6px;
       }
-      input {
+      input, select {
         width: 100%;
         padding: 10px 12px;
         border: 1px solid var(--border);
         border-radius: 8px;
         font-size: 1rem;
         margin-bottom: 14px;
+        background: #fff;
       }
       .btn {
         background: var(--primary);
@@ -117,6 +118,11 @@
         </p>
         <div id="msgBox" class="notice"></div>
 
+        <label for="quizFilterSelect">الكويز (اختياري - يُترك تلقائيًا لآخر كويز أو يُحدد)</label>
+        <select id="quizFilterSelect">
+          <option value="">تلقائي (آخر كويز مسجل بهذا البريد)</option>
+        </select>
+
         <label for="emailInput">البريد الإلكتروني *</label>
         <input type="email" id="emailInput" placeholder="example@gmail.com" />
 
@@ -154,10 +160,24 @@
           .filter((v) => v.trim() !== "");
       }
 
+      async function loadQuizzesForResults() {
+        try {
+          const res = await fetch("/api/quizzes");
+          const data = await res.json();
+          const quizzes = Array.isArray(data.quizzes) ? data.quizzes : [];
+          const sel = document.getElementById("quizFilterSelect");
+          if (quizzes.length > 0) {
+            sel.innerHTML = `<option value="">تلقائي (آخر كويز مسجل بهذا البريد)</option>` +
+              quizzes.map((q) => `<option value="${q.id}">${q.title}</option>`).join("");
+          }
+        } catch (_) {}
+      }
+
       async function checkResult() {
         const msgBox = document.getElementById("msgBox");
         msgBox.style.display = "none";
 
+        const quizIdVal = document.getElementById("quizFilterSelect").value;
         const studentEmail = document
           .getElementById("emailInput")
           .value.trim()
@@ -172,11 +192,14 @@
           return;
         }
 
+        const body = { studentEmail, studentPassword };
+        if (quizIdVal) body.quizId = Number(quizIdVal);
+
         try {
           const res = await fetch("/api/student-result", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ studentEmail, studentPassword }),
+            body: JSON.stringify(body),
           });
           const data = await res.json();
 
@@ -246,6 +269,7 @@
       }
 
       document.getElementById("checkBtn").addEventListener("click", checkResult);
+      loadQuizzesForResults();
     </script>
   </body>
 </html>
